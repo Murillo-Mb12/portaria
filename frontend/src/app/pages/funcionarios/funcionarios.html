@@ -13,7 +13,8 @@
       <input formControlName="usuario" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false">
       <app-erro-campo [control]="form.controls.usuario" />
     </label>
-    <label>{{ editandoId() ? 'Nova senha (opcional)' : 'Senha' }}
+    <label>{{ editandoMinhaConta() ? 'Nova senha (opcional)' : editandoId() ? 'Nova senha provisória (opcional)' : 'Senha provisória' }}
+      @if (!editandoMinhaConta()) { <small>A pessoa troca por uma senha própria no primeiro acesso</small> }
       <input formControlName="senha" type="password" maxlength="100" autocomplete="new-password"
              [placeholder]="editandoId() ? 'Em branco mantém a senha atual' : ''">
       <app-erro-campo [control]="form.controls.senha" formato="Use pelo menos 8 caracteres, com letras e números." />
@@ -46,7 +47,8 @@
     <tbody>
       @for (f of funcionarios(); track f.id) {
         <tr [class.editando]="f.id === editandoId()">
-          <td>{{ f.nome }} @if (f.id === auth.usuario()?.id) { <span class="secundario">Você</span> }</td>
+          <td>{{ f.nome }} @if (f.id === auth.usuario()?.id) { <span class="secundario">Você</span> }
+            @if (f.senhaProvisoria) { <span class="secundario aguardando">Aguardando primeiro acesso</span> }</td>
           <td>{{ f.usuario }}</td>
           <td><span [class]="'etiqueta ' + f.perfil">{{ perfilLabel[f.perfil] }}</span></td>
           <td class="acoes-linha">

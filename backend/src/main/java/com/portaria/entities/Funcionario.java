@@ -33,6 +33,10 @@ public class Funcionario {
     @Column(nullable = false, length = 20)
     private Perfil perfil;
 
+    // Senha provisória (definida pelo administrador ou na instalação): precisa ser trocada no próximo login
+    @Column(name = "TROCAR_SENHA", nullable = false)
+    private boolean trocarSenha;
+
     public Funcionario() {
     }
 
@@ -50,4 +54,7 @@ public class Funcionario {
 
     public Perfil getPerfil() { return perfil; }
     public void setPerfil(Perfil perfil) { this.perfil = perfil; }
+
+    public boolean isTrocarSenha() { return trocarSenha; }
+    public void setTrocarSenha(boolean trocarSenha) { this.trocarSenha = trocarSenha; }
 }

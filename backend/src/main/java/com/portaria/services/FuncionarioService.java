@@ -13,6 +13,7 @@ import com.portaria.dtos.FuncionarioRequest;
 import com.portaria.dtos.FuncionarioResponse;
 import com.portaria.dtos.LoginRequest;
 import com.portaria.dtos.LoginResponse;
+import com.portaria.dtos.TrocaSenhaRequest;
 import com.portaria.entities.Funcionario;
 import com.portaria.entities.enums.Perfil;
 import com.portaria.exceptions.BadRequestException;
@@ -66,7 +67,31 @@ public class FuncionarioService {
         }
         tentativas.registrarSucesso(usuario, ip);
         seguranca.info("Login: usuario='{}' perfil={} ip={}", paraLog(usuario), funcionario.getPerfil(), ip);
-        String token = sessaoService.abrir(funcionario.getId(), funcionario.getNome(), funcionario.getPerfil());
+        String token = sessaoService.abrir(funcionario.getId(), funcionario.getNome(), funcionario.getPerfil(),
+                funcionario.isTrocarSenha());
+        return FuncionarioMapper.toLoginDTO(funcionario, token);
+    }
+
+    /**
+     * Troca da própria senha. Confere a senha atual, grava a nova (hash BCrypt), tira a marca de
+     * senha provisória e encerra as outras sessões da pessoa. Devolve uma sessão nova.
+     */
+    public LoginResponse trocarSenha(Long funcionarioId, TrocaSenhaRequest request, String ip) {
+        Funcionario funcionario = findEntity(funcionarioId);
+        if (!passwordEncoder.matches(request.senhaAtual(), funcionario.getSenha())) {
+            seguranca.warn("Troca de senha recusada (senha atual errada): usuario='{}' ip={}",
+                    paraLog(funcionario.getUsuario()), ip);
+            throw new BadRequestException("Senha atual incorreta.");
+        }
+        if (request.novaSenha().equals(request.senhaAtual())) {
+            throw new BadRequestException("A nova senha precisa ser diferente da atual.");
+        }
+        funcionario.setSenha(passwordEncoder.encode(request.novaSenha()));
+        funcionario.setTrocarSenha(false);
+        repository.save(funcionario);
+        sessaoService.encerrarSessoesDe(funcionarioId);
+        seguranca.info("Senha trocada: usuario='{}' ip={}", paraLog(funcionario.getUsuario()), ip);
+        String token = sessaoService.abrir(funcionario.getId(), funcionario.getNome(), funcionario.getPerfil(), false);
         return FuncionarioMapper.toLoginDTO(funcionario, token);
     }
 
@@ -104,7 +129,8 @@ public class FuncionarioService {
         return FuncionarioMapper.toDTO(repository.save(funcionario));
     }
 
-    public void update(long id, FuncionarioRequest request) {
+    /** quemEdita = id do administrador logado (se ele mudar a própria senha aqui, ela não fica provisória). */
+    public void update(long id, FuncionarioRequest request, Long quemEdita) {
         Funcionario aux = findEntity(id);
         if (repository.existsByUsuarioAndIdNot(request.usuario().trim(), id)) {
             throw new BusinessException("O usuário '" + request.usuario().trim() + "' já está em uso.");
@@ -119,6 +145,8 @@ public class FuncionarioService {
         // Senha em branco na edição = manter a senha atual
         if (temSenha(request)) {
             aux.setSenha(passwordEncoder.encode(request.senha()));
+            // Senha redefinida pelo administrador é provisória: a pessoa troca no próximo login
+            aux.setTrocarSenha(!Long.valueOf(id).equals(quemEdita));
         }
         aux.setPerfil(request.perfil());
         repository.save(aux);

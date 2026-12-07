@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.portaria.dtos.LoginRequest;
 import com.portaria.dtos.LoginResponse;
+import com.portaria.dtos.TrocaSenhaRequest;
+import com.portaria.services.SessaoService.Sessao;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import com.portaria.config.AutenticacaoInterceptor;
 import com.portaria.services.FuncionarioService;
 import com.portaria.services.SessaoService;
@@ -30,6 +33,13 @@ public class AuthController {
     @PostMapping("login")
     public ResponseEntity<LoginResponse> login(@Validated @RequestBody LoginRequest request, HttpServletRequest http) {
         return ResponseEntity.ok(service.login(request, ipDe(http)));
+    }
+
+    // Troca da própria senha (obrigatória quando a senha é provisória)
+    @PostMapping("senha")
+    public ResponseEntity<LoginResponse> trocarSenha(@Validated @RequestBody TrocaSenhaRequest request,
+            @RequestAttribute(AutenticacaoInterceptor.SESSAO) Sessao sessao, HttpServletRequest http) {
+        return ResponseEntity.ok(service.trocarSenha(sessao.funcionarioId(), request, ipDe(http)));
     }
 
     // Sair: o token deixa de valer na hora

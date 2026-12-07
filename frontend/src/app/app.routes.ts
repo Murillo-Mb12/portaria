@@ -15,6 +15,13 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login/login').then((m) => m.Login),
   },
   {
+    // Fora do layout com menu: no primeiro acesso a pessoa só vê esta tela
+    path: 'trocar-senha',
+    title: 'Trocar senha',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/trocar-senha/trocar-senha').then((m) => m.TrocarSenha),
+  },
+  {
     // Tudo aqui dentro usa o layout com menu e exige login
     path: '',
     component: Shell,

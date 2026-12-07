@@ -23,8 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.jayway.jsonpath.JsonPath;
 
 /**
- * Testes das regras principais chamando a API de verdade (controller -> service -> banco H2).
- * Os dados vêm das migrações (V2): visitante 1 = Ana (visita a moradora 1), visitante 3 = Ricardo
+ * Testes das regras principais chamando a API de verdade (controller -> service -> banco).
+ * Rodam no H2 (padrão) e também no PostgreSQL de verdade (perfil postgre,demonstracao: ver README).
+ * Os dados vêm da migração de demonstração (V2): visitante 1 = Ana (visita a moradora 1), visitante 3 = Ricardo
  * (visita o morador 2), veículo 1 = Uno da Ana e do Marcos, funcionário 1 = admin, 2 = porteiro.
  * O @Transactional desfaz tudo ao fim de cada teste, então um teste não interfere no outro.
  */
@@ -35,6 +36,9 @@ class PortariaApiTests {
 
     @Autowired
     private WebApplicationContext contexto;
+
+    @Autowired
+    private com.portaria.repositories.AcessoRepository acessos;
 
     /** Chamadas sem login (só o que vem do navegador antes de entrar). */
     private MockMvc semLogin;
@@ -115,11 +119,79 @@ class PortariaApiTests {
         int id = idDe(postJson("/api/funcionarios", """
                 { "nome": "Porteiro Noturno", "usuario": "noturno", "senha": "Noturno2026", "perfil": "PORTEIRO" }""")
                 .andExpect(status().isCreated()));
-        MockMvc noturno = comToken(tokenDe("noturno", "Noturno2026"));
+        MockMvc noturno = comToken(trocarSenha(tokenDe("noturno", "Noturno2026"), "Noturno2026", "MinhaSenha99"));
         noturno.perform(get("/api/moradores")).andExpect(status().isOk());
 
         mvc.perform(delete("/api/funcionarios/{id}", id)).andExpect(status().isNoContent());
         noturno.perform(get("/api/moradores")).andExpect(status().isUnauthorized());
+    }
+
+    // ---------- Senha provisória e primeiro acesso ----------
+
+    @Test
+    void senhaCriadaPeloAdministradorEProvisoria() throws Exception {
+        postJson("/api/funcionarios", """
+                { "nome": "Porteira Diurna", "usuario": "diurna", "senha": "Provisoria1", "perfil": "PORTEIRO" }""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.senhaProvisoria").value(true));
+        // Na lista de funcionários, o administrador vê quem ainda não fez o primeiro acesso
+        mvc.perform(get("/api/funcionarios"))
+                .andExpect(jsonPath("$[?(@.usuario == 'diurna')].senhaProvisoria", org.hamcrest.Matchers.contains(true)))
+                .andExpect(jsonPath("$[?(@.usuario == 'porteiro')].senhaProvisoria", org.hamcrest.Matchers.contains(false)));
+        semLogin.perform(post("/api/login").contentType(MediaType.APPLICATION_JSON).content("""
+                { "usuario": "diurna", "senha": "Provisoria1" }"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trocarSenha").value(true));
+
+        // Com a senha provisória, nenhuma outra tela funciona
+        String token = tokenDe("diurna", "Provisoria1");
+        MockMvc diurna = comToken(token);
+        diurna.perform(get("/api/acessos/presentes"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.erro").value("Troque a senha provisória antes de usar o sistema."));
+
+        // Senha atual errada, nova senha igual à atual ou fraca: recusadas
+        diurna.perform(post("/api/senha").contentType(MediaType.APPLICATION_JSON).content("""
+                { "senhaAtual": "errada123", "novaSenha": "MinhaSenha99" }"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erro").value("Senha atual incorreta."));
+        diurna.perform(post("/api/senha").contentType(MediaType.APPLICATION_JSON).content("""
+                { "senhaAtual": "Provisoria1", "novaSenha": "Provisoria1" }"""))
+                .andExpect(status().isBadRequest());
+        diurna.perform(post("/api/senha").contentType(MediaType.APPLICATION_JSON).content("""
+                { "senhaAtual": "Provisoria1", "novaSenha": "12345678" }"""))
+                .andExpect(status().isBadRequest());
+
+        // Depois da troca: o token antigo deixa de valer e o novo usa o sistema normalmente
+        String novo = trocarSenha(token, "Provisoria1", "MinhaSenha99");
+        diurna.perform(get("/api/acessos/presentes")).andExpect(status().isUnauthorized());
+        comToken(novo).perform(get("/api/acessos/presentes")).andExpect(status().isOk());
+        semLogin.perform(post("/api/login").contentType(MediaType.APPLICATION_JSON).content("""
+                { "usuario": "diurna", "senha": "MinhaSenha99" }"""))
+                .andExpect(jsonPath("$.trocarSenha").value(false));
+        // Primeiro acesso feito: a marca some da lista do administrador
+        mvc.perform(get("/api/funcionarios"))
+                .andExpect(jsonPath("$[?(@.usuario == 'diurna')].senhaProvisoria", org.hamcrest.Matchers.contains(false)));
+    }
+
+
+    @Test
+    void senhaRedefinidaPeloAdministradorVoltaASerProvisoria() throws Exception {
+        mvc.perform(put("/api/funcionarios/{id}", 2).contentType(MediaType.APPLICATION_JSON).content("""
+                { "nome": "Carlos Porteiro", "usuario": "porteiro", "senha": "Redefinida1", "perfil": "PORTEIRO" }"""))
+                .andExpect(status().isNoContent());
+        semLogin.perform(post("/api/login").contentType(MediaType.APPLICATION_JSON).content("""
+                { "usuario": "porteiro", "senha": "Redefinida1" }"""))
+                .andExpect(jsonPath("$.trocarSenha").value(true));
+    }
+
+    @Test
+    void statusRespondeSemLoginESemDadosPessoais() throws Exception {
+        semLogin.perform(get("/api/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"))
+                .andExpect(jsonPath("$.banco").isNotEmpty())
+                .andExpect(jsonPath("$.length()").value(2));
     }
 
     @Test
@@ -173,7 +245,13 @@ class PortariaApiTests {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("X-Content-Type-Options", "nosniff"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
-                        .string("Cache-Control", "no-store"));
+                        .string("Cache-Control", "no-store"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("X-Frame-Options", "DENY"));
+        // O console do H2 (só no desenvolvimento) é montado com frames da própria página
+        semLogin.perform(get("/h2-console/"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("X-Frame-Options", "SAMEORIGIN"));
     }
 
     // ---------- Entrada ----------
@@ -196,7 +274,7 @@ class PortariaApiTests {
     void mesmoVisitanteNaoEntraDuasVezes() throws Exception {
         entradaDaAna().andExpect(status().isCreated());
         entradaDaAna().andExpect(status().isConflict())
-                .andExpect(jsonPath("$.erro").value("Ana Paula Rosa já está no Lar."));
+                .andExpect(jsonPath("$.erro").value("Ana Paula Rosa já consta entre as pessoas presentes."));
     }
 
     @Test
@@ -296,6 +374,25 @@ class PortariaApiTests {
     }
 
     @Test
+    void guardaOIdDaContaQueRegistrouMesmoSeOFuncionarioForExcluido() throws Exception {
+        int id = idDe(postJson("/api/funcionarios", """
+                { "nome": "Porteiro Folguista", "usuario": "folguista", "senha": "Provisoria1", "perfil": "PORTEIRO" }""")
+                .andExpect(status().isCreated()));
+        MockMvc folguista = comToken(trocarSenha(tokenDe("folguista", "Provisoria1"), "Provisoria1", "MinhaSenha99"));
+        int acesso = idDe(folguista.perform(post("/api/acessos/entrada").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        { "objetivo": "VISITA", "visitanteId": 1, "moradorId": 1 }""")));
+        folguista.perform(put("/api/acessos/{id}/saida", acesso)).andExpect(status().isOk());
+
+        mvc.perform(delete("/api/funcionarios/{id}", id)).andExpect(status().isNoContent());
+
+        var registro = acessos.findById((long) acesso).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals(Long.valueOf(id), registro.getEntradaPorId());
+        org.junit.jupiter.api.Assertions.assertEquals(Long.valueOf(id), registro.getSaidaPorId());
+        org.junit.jupiter.api.Assertions.assertEquals("Porteiro Folguista", registro.getEntradaPor());
+    }
+
+    @Test
     void saidaAntigaNaoPodeSerDesfeita() throws Exception {
         // O acesso 1 do exemplo saiu há dois dias
         mvc.perform(delete("/api/acessos/{id}/saida", 1)).andExpect(status().isConflict());
@@ -381,6 +478,16 @@ class PortariaApiTests {
         String resposta = semLogin.perform(post("/api/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"usuario\": \"" + usuario + "\", \"senha\": \"" + senha + "\" }"))
                 .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(resposta, "$.token");
+    }
+
+    /** Troca a senha de quem está logado com este token e devolve o token novo. */
+    private String trocarSenha(String token, String atual, String nova) throws Exception {
+        String resposta = comToken(token).perform(post("/api/senha").contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"senhaAtual\": \"" + atual + "\", \"novaSenha\": \"" + nova + "\" }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trocarSenha").value(false))
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(resposta, "$.token");
     }

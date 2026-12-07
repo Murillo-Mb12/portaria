@@ -5,12 +5,22 @@
 #   docker compose down              -> desliga (os dados continuam guardados)
 #
 # Depois de ligar, o sistema abre em http://localhost:4200 (só neste computador).
-# No arquivo .env (ao lado deste arquivo), antes da primeira vez:
-#   DB_PASSWORD=...        senha do banco
+# Pronto para uso quando "docker compose ps" mostrar o frontend como (healthy).
+# No arquivo .env (ao lado deste arquivo; modelo em .env.exemplo), antes da primeira vez:
+#   DB_PASSWORD=...           senha do banco (obrigatória: sem ela o Compose nem liga)
+#   ADMIN_SENHA_INICIAL=...   senha provisória do administrador (só usada na instalação nova)
 # Opcional, só se um dia tablets/celulares forem usar o sistema pelo Wi-Fi (INSTALACAO-LAR.md):
 #   ACESSO_WEB=0.0.0.0     abre a tela para a rede
 #   USAR_HTTPS=sim         liga o HTTPS com o certificado do Lar
 #   ENDERECOS=192.168.0.10 IP deste computador na rede (entra no certificado)
+
+# Logs de cada contêiner: no máximo 5 arquivos de 10 MB (os mais antigos são apagados sozinhos)
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:16
@@ -19,7 +29,7 @@ services:
       POSTGRES_DB: portariadb
       POSTGRES_USER: postgres
       # A senha só vale na PRIMEIRA vez que o banco é criado
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env (modelo em .env.exemplo)}
       TZ: America/Sao_Paulo
     ports:
       # Só neste computador (para o pgAdmin); outros aparelhos da rede não enxergam o banco
@@ -32,6 +42,7 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    logging: *logs
 
   backend:
     build:
@@ -41,16 +52,22 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      # Só a estrutura das tabelas (sem os dados de demonstração)
       SPRING_PROFILES_ACTIVE: postgre
+      # Se por engano o perfil acima não valer, o sistema se recusa a ligar com o H2 em memória
+      EXIGIR_POSTGRESQL: "true"
       DB_URL: jdbc:postgresql://postgres:5432/portariadb
       DB_USER: postgres
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env (modelo em .env.exemplo)}
+      # Senha provisória do administrador, usada só quando o banco ainda não tem nenhum funcionário
+      ADMIN_SENHA_INICIAL: ${ADMIN_SENHA_INICIAL:-}
       # Sem isto o contêiner usa UTC e os horários de entrada e saída saem 3 horas adiantados
       TZ: America/Sao_Paulo
     ports:
       # A tela chega no backend por dentro (nginx); a porta 8080 fica só neste computador
       - "127.0.0.1:8080:8080"
     restart: unless-stopped
+    logging: *logs
 
   frontend:
     build:
@@ -70,7 +87,16 @@ services:
     volumes:
       # Certificado do Lar (só usado no modo HTTPS; não muda a cada reinício)
       - portaria-certificados:/etc/nginx/certificados
+    # Confere a cadeia inteira (tela -> API -> banco) pelo /api/status.
+    # "docker compose ps" mostra (healthy) quando o sistema está pronto para uso.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/status || wget -q --no-check-certificate -O /dev/null https://127.0.0.1:8080/api/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
+    logging: *logs
 
 volumes:
   portaria-dados:

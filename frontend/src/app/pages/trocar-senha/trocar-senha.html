@@ -1,0 +1,44 @@
+<div class="pagina-senha">
+  <form class="cartao" [formGroup]="form" (ngSubmit)="salvar()">
+    <h1>{{ obrigatoria() ? 'Defina a sua senha' : 'Trocar minha senha' }}</h1>
+
+    @if (obrigatoria()) {
+      <p class="explicacao">
+        {{ nome() }}, a senha que você usou é provisória. Escolha uma senha só sua para continuar.
+        Não anote a senha em lugar visível nem a compartilhe com outro porteiro.
+      </p>
+    }
+
+    <label>Senha atual{{ obrigatoria() ? ' (provisória)' : '' }}
+      <input #campoAtual formControlName="senhaAtual" [type]="mostrarSenhas() ? 'text' : 'password'"
+             autocomplete="current-password">
+    </label>
+
+    <label>Nova senha <small>pelo menos 8 caracteres, com letras e números</small>
+      <input formControlName="novaSenha" [type]="mostrarSenhas() ? 'text' : 'password'" autocomplete="new-password">
+    </label>
+
+    <label>Repita a nova senha
+      <input formControlName="confirmacao" [type]="mostrarSenhas() ? 'text' : 'password'" autocomplete="new-password">
+    </label>
+
+    <label class="caixa">
+      <input type="checkbox" [checked]="mostrarSenhas()" (change)="mostrarSenhas.set(!mostrarSenhas())">
+      Mostrar as senhas digitadas
+    </label>
+
+    @if (erro()) {
+      <p class="err" role="alert">{{ erro() }}</p>
+    }
+
+    <button type="submit" class="salvar" [disabled]="carregando()" [attr.aria-busy]="carregando()">
+      {{ carregando() ? 'Salvando...' : 'Salvar nova senha' }}
+    </button>
+
+    @if (obrigatoria()) {
+      <button type="button" class="leve" (click)="sair()">Sair sem trocar</button>
+    } @else {
+      <a class="voltar" routerLink="/entrada-saida">Voltar sem trocar</a>
+    }
+  </form>
+</div>

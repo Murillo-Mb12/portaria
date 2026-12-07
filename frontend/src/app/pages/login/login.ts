@@ -10,6 +10,7 @@ import { mensagemErro } from '../../core/utils/mensagem-erro';
 /** Aviso mostrado ao voltar para o login (?sessao=...) */
 const LOGIN_AVISOS: Record<string, string> = {
   expirada: 'Sua sessão expirou. Entre novamente.',
+  inatividade: 'Sua sessão foi encerrada depois de 30 minutos sem uso. Entre novamente.',
   alterada: 'Seus dados de acesso foram alterados. Entre de novo com a nova senha.',
 };
 
@@ -56,7 +57,8 @@ export class Login {
       .login(this.form.getRawValue())
       .pipe(finalize(() => this.carregando.set(false)))
       .subscribe({
-        next: () => this.router.navigate(['/entrada-saida']),
+        // Senha provisória: antes de tudo, a pessoa define a própria senha
+        next: (u) => this.router.navigate([u.trocarSenha ? '/trocar-senha' : '/entrada-saida']),
         error: (e) => {
           this.erro.set(mensagemErro(e));
           // Senha errada: limpa só a senha (o usuário digitado continua)

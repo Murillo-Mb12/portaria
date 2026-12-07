@@ -1,0 +1,10 @@
+# Só para aula e apresentação: liga o sistema com os dados FICTÍCIOS de demonstração
+# (admin/admin123, porteiro/1234, moradores, visitantes e acessos de exemplo).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.demonstracao.yml up -d --build
+#
+# NUNCA use no computador do Lar: cria usuários com senhas conhecidas.
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: postgre,demonstracao

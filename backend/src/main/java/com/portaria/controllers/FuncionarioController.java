@@ -1,5 +1,9 @@
 package com.portaria.controllers;
 
+import org.springframework.web.bind.annotation.RequestAttribute;
+import com.portaria.config.AutenticacaoInterceptor;
+import com.portaria.services.SessaoService.Sessao;
+
 import java.net.URI;
 import java.util.List;
 
@@ -49,8 +53,9 @@ public class FuncionarioController {
     }
 
     @PutMapping("{id}")
-    public ResponseEntity<Void> update(@PathVariable("id") long id, @Validated @RequestBody FuncionarioRequest request) {
-        service.update(id, request);
+    public ResponseEntity<Void> update(@PathVariable("id") long id, @Validated @RequestBody FuncionarioRequest request,
+            @RequestAttribute(AutenticacaoInterceptor.SESSAO) Sessao sessao) {
+        service.update(id, request, sessao.funcionarioId());
         return ResponseEntity.noContent().build();
     }
 

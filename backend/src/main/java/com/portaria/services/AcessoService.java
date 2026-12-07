@@ -79,8 +79,10 @@ public class AcessoService {
     }
 
     // RF06/RF08 - Entrada de uma pessoa (com ou sem veículo), com o objetivo da ida ao Lar
-    public AcessoResponse registrarEntrada(EntradaRequest request, String funcionario) {
+    // funcionarioId + funcionario = conta e nome de quem está registrando (autoria do registro)
+    public AcessoResponse registrarEntrada(EntradaRequest request, Long funcionarioId, String funcionario) {
         Acesso acesso = new Acesso();
+        acesso.setEntradaPorId(funcionarioId);
         acesso.setEntradaPor(funcionario);
         acesso.setObjetivo(request.objetivo());
         acesso.setEntrada(agora());
@@ -107,7 +109,7 @@ public class AcessoService {
         if (request.veiculoId() != null) {
             Veiculo veiculo = veiculoService.findEntity(request.veiculoId());
             if (repository.existsByVeiculoIdAndSaidaIsNull(veiculo.getId())) {
-                throw new BusinessException("O veículo " + veiculo.getPlaca() + " já está no Lar.");
+                throw new BusinessException("O veículo " + veiculo.getPlaca() + " já consta como presente.");
             }
             // Na visita, o carro precisa ser de uma das pessoas vinculadas a ele
             if (acesso.getVisitante() != null && veiculo.getPessoas().stream()
@@ -122,12 +124,13 @@ public class AcessoService {
     }
 
     // RF07/RF09 - Saída
-    public AcessoResponse registrarSaida(long id, String funcionario) {
+    public AcessoResponse registrarSaida(long id, Long funcionarioId, String funcionario) {
         Acesso acesso = findEntity(id);
         if (acesso.getSaida() != null) {
             throw new BusinessException("A saída deste acesso já foi registrada.");
         }
         acesso.setSaida(agora());
+        acesso.setSaidaPorId(funcionarioId);
         acesso.setSaidaPor(funcionario);
         return AcessoMapper.toDTO(repository.save(acesso));
     }
@@ -148,17 +151,18 @@ public class AcessoService {
         // Se a pessoa ou o veículo já entrou de novo, desfazer criaria duas entradas abertas
         if (acesso.getVisitante() != null
                 && repository.existsByVisitanteIdAndSaidaIsNull(acesso.getVisitante().getId())) {
-            throw new BusinessException(acesso.getVisitante().getNome() + " já está no Lar em outra entrada.");
+            throw new BusinessException(acesso.getVisitante().getNome() + " já consta entre as pessoas presentes, em outra entrada.");
         }
         if (acesso.getVeiculo() != null && repository.existsByVeiculoIdAndSaidaIsNull(acesso.getVeiculo().getId())) {
-            throw new BusinessException("O veículo " + acesso.getVeiculo().getPlaca() + " já está no Lar em outra entrada.");
+            throw new BusinessException("O veículo " + acesso.getVeiculo().getPlaca() + " já consta como presente, em outra entrada.");
         }
         if (acesso.getDocumento() != null && repository.existsByDocumentoAndSaidaIsNull(acesso.getDocumento())) {
-            throw new BusinessException("A pessoa com o CPF " + acesso.getDocumento() + " já está no Lar em outra entrada.");
+            throw new BusinessException("A pessoa com o CPF " + acesso.getDocumento() + " já consta entre as pessoas presentes, em outra entrada.");
         }
         log.info("Saída desfeita: acesso {} ({}) por {}", acesso.getId(), acesso.getSaidaPor(), funcionario);
         acesso.setSaida(null);
         acesso.setSaidaPor(null);
+        acesso.setSaidaPorId(null);
         return AcessoMapper.toDTO(repository.save(acesso));
     }
 
@@ -171,7 +175,7 @@ public class AcessoService {
             throw new BusinessException(visitante.getNome() + " não é visitante de " + morador.getNome() + ".");
         }
         if (repository.existsByVisitanteIdAndSaidaIsNull(visitante.getId())) {
-            throw new BusinessException(visitante.getNome() + " já está no Lar.");
+            throw new BusinessException(visitante.getNome() + " já consta entre as pessoas presentes.");
         }
         acesso.setVisitante(visitante);
         acesso.setMorador(morador);
@@ -186,7 +190,7 @@ public class AcessoService {
     private String documentoForaDoLar(String documento) {
         String cpf = texto(documento);
         if (cpf != null && repository.existsByDocumentoAndSaidaIsNull(cpf)) {
-            throw new BusinessException("A pessoa com o CPF " + cpf + " já está no Lar.");
+            throw new BusinessException("A pessoa com o CPF " + cpf + " já consta entre as pessoas presentes.");
         }
         return cpf;
     }

@@ -12,6 +12,9 @@ public final class ValidationPatterns {
     // Placa antiga (ABC1234 / ABC-1234) ou Mercosul (ABC1D23)
     public static final String PLACA = "^[A-Za-z]{3}-?[0-9][A-Za-z0-9][0-9]{2}$";
 
+    // Senha: pelo menos 8 caracteres, com letras e números
+    public static final String SENHA = "^(?=.*[A-Za-zÀ-ÿ])(?=.*\\d).{8,100}$";
+
     private ValidationPatterns() {
     }
 }

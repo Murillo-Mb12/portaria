@@ -28,7 +28,7 @@
             @if (a.saida) {
               {{ a.saida | date: 'dd/MM/yyyy HH:mm' }}
               @if (a.saidaPor) { <span class="secundario">por {{ a.saidaPor }}</span> }
-            } @else { <span class="etiqueta presente">No Lar</span> }
+            } @else { <span class="etiqueta presente">Presente</span> }
           </td>
           <td class="nowrap">{{ permanencia(a) }}</td>
         </tr>

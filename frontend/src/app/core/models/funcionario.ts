@@ -18,6 +18,8 @@ export interface FuncionarioResponse {
   nome: string;
   usuario: string;
   perfil: Perfil;
+  /** Ainda não fez o primeiro acesso: a senha definida pelo administrador é provisória */
+  senhaProvisoria: boolean;
 }
 
 export interface LoginRequest {
@@ -31,4 +33,11 @@ export interface UsuarioLogado {
   perfil: Perfil;
   /** Enviado em toda chamada à API (Authorization: Bearer ...) */
   token: string;
+  /** Senha provisória (instalação nova ou definida pelo administrador): precisa ser trocada antes de usar o sistema */
+  trocarSenha: boolean;
+}
+
+export interface TrocaSenhaRequest {
+  senhaAtual: string;
+  novaSenha: string;
 }

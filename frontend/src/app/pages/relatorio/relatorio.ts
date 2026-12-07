@@ -98,7 +98,7 @@ export class Relatorio implements OnInit {
         a.veiculo ?? '',
         dataHora.transform(a.entrada, 'dd/MM/yyyy HH:mm') ?? '',
         a.entradaPor ?? '',
-        a.saida ? (dataHora.transform(a.saida, 'dd/MM/yyyy HH:mm') ?? '') : 'No Lar',
+        a.saida ? (dataHora.transform(a.saida, 'dd/MM/yyyy HH:mm') ?? '') : 'Presente',
         a.saidaPor ?? '',
         a.saida ? permanencia(a.entrada, a.saida) : '',
       ]),

@@ -71,6 +71,11 @@
         <a routerLink="/relatorio" routerLinkActive="ativo" ariaCurrentWhenActive="page">
           <app-icone nome="relatorio" [tamanho]="19" />Relatórios
         </a>
+
+        <span class="grupo">Minha conta</span>
+        <a routerLink="/trocar-senha">
+          <app-icone nome="cadeado" [tamanho]="19" />Trocar minha senha
+        </a>
       </nav>
 
       @if (auth.usuario(); as u) {

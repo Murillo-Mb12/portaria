@@ -14,6 +14,8 @@ public class FuncionarioMapper {
         funcionario.setUsuario(request.usuario().trim());
         funcionario.setSenha(senhaCriptografada);
         funcionario.setPerfil(request.perfil());
+        // Senha criada pelo administrador é provisória: a pessoa define a dela no primeiro login
+        funcionario.setTrocarSenha(true);
         return funcionario;
     }
 
@@ -22,7 +24,8 @@ public class FuncionarioMapper {
                 funcionario.getId(),
                 funcionario.getNome(),
                 funcionario.getUsuario(),
-                funcionario.getPerfil());
+                funcionario.getPerfil(),
+                funcionario.isTrocarSenha());
     }
 
     public static LoginResponse toLoginDTO(Funcionario funcionario, String token) {
@@ -30,6 +33,7 @@ public class FuncionarioMapper {
                 funcionario.getId(),
                 funcionario.getNome(),
                 funcionario.getPerfil(),
-                token);
+                token,
+                funcionario.isTrocarSenha());
     }
 }

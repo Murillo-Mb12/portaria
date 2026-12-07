@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Observable, finalize } from 'rxjs';
@@ -37,6 +37,8 @@ export class Funcionarios implements OnInit {
   carregando = signal(true);
   salvando = signal(false);
   editandoId = signal<number | null>(null);
+  // Editando a própria conta: a senha nova não é provisória (o administrador já é quem vai usá-la)
+  protected editandoMinhaConta = computed(() => this.editandoId() !== null && this.editandoId() === this.auth.usuario()?.id);
   erro = signal('');
 
   form = this.fb.nonNullable.group({
@@ -83,7 +85,10 @@ export class Funcionarios implements OnInit {
           this.router.navigate(['/login'], { queryParams: { sessao: 'alterada' } });
           return;
         }
-        this.avisos.sucesso(id ? `Cadastro de ${dados.nome} atualizado.` : `Cadastro de ${dados.nome} criado.`);
+        // Senha definida para outra pessoa é provisória: ela troca no primeiro acesso
+        const provisoria = !!dados.senha && id !== eu?.id;
+        const base = id ? `Cadastro de ${dados.nome} atualizado.` : `Cadastro de ${dados.nome} criado.`;
+        this.avisos.sucesso(provisoria ? `${base} Entregue a senha provisória pessoalmente: no primeiro acesso, ${dados.nome} vai definir a própria senha.` : base);
         this.cancelar();
         this.carregar();
       },

@@ -50,7 +50,7 @@ public class AcessoController {
     @PostMapping("entrada")
     public ResponseEntity<AcessoResponse> registrarEntrada(@Validated @RequestBody EntradaRequest request,
             @RequestAttribute(AutenticacaoInterceptor.SESSAO) Sessao sessao) {
-        AcessoResponse acesso = service.registrarEntrada(request, sessao.nome());
+        AcessoResponse acesso = service.registrarEntrada(request, sessao.funcionarioId(), sessao.nome());
         URI location = ServletUriComponentsBuilder
                 .fromCurrentContextPath()
                 .path("/api/acessos/{id}")
@@ -62,7 +62,7 @@ public class AcessoController {
     @PutMapping("{id}/saida")
     public ResponseEntity<AcessoResponse> registrarSaida(@PathVariable("id") long id,
             @RequestAttribute(AutenticacaoInterceptor.SESSAO) Sessao sessao) {
-        return ResponseEntity.ok(service.registrarSaida(id, sessao.nome()));
+        return ResponseEntity.ok(service.registrarSaida(id, sessao.funcionarioId(), sessao.nome()));
     }
 
     // Desfaz uma saída registrada por engano (a pessoa volta para "presentes")

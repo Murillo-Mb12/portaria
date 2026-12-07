@@ -1,11 +1,11 @@
 <header class="cabecalho-pagina topo">
   <h1>Entrada e saída</h1>
 
-  <!-- O número que importa: quantas pessoas estão no Lar agora -->
+  <!-- O número que importa: quantas pessoas estão presentes agora -->
   <section class="mostradores" aria-label="Situação da portaria">
     <div class="agora" [class.vazio-agora]="!presentes().length">
       <strong>{{ presentes().length }}</strong>
-      <span>{{ presentes().length === 1 ? "pessoa" : "pessoas" }} no Lar agora</span>
+      <span>{{ presentes().length === 1 ? "pessoa presente" : "pessoas presentes" }} agora</span>
     </div>
     <p class="dia">
       <strong>{{ entradasHoje() }}</strong> {{ entradasHoje() === 1 ? "entrada" : "entradas" }}
@@ -19,7 +19,7 @@
   <section class="card registro" aria-labelledby="titulo-registro">
     <h2 class="titulo-cartao" id="titulo-registro">Registrar entrada</h2>
 
-    <span class="titulo-campo" id="rotulo-objetivo">Objetivo no Lar</span>
+    <span class="titulo-campo" id="rotulo-objetivo">Objetivo da entrada</span>
     <div class="segmentado" role="radiogroup" aria-labelledby="rotulo-objetivo" (keydown)="aoTeclarObjetivo($event)">
       @for (o of objetivos; track o.valor) {
         <button type="button" role="radio" class="segmento" [class.ativo]="objetivo() === o.valor"
@@ -110,7 +110,7 @@
 
   <section class="card presentes" aria-labelledby="titulo-presentes">
     <div class="painel-topo">
-      <h2 class="titulo-cartao" id="titulo-presentes">Presentes agora <span class="contagem">{{ presentes().length }}</span></h2>
+      <h2 class="titulo-cartao" id="titulo-presentes">Pessoas presentes <span class="contagem">{{ presentes().length }}</span></h2>
       @if (presentes().length > 5) {
         <div class="busca-tabela">
           <app-icone nome="consulta" [tamanho]="16" />
@@ -127,8 +127,8 @@
       </p>
     }
 
-    <!-- Cada pessoa no Lar: o ponto colorido diz o objetivo (azul visita, verde doação, ocre outros) -->
-    <ul class="pessoas" aria-label="Pessoas no Lar">
+    <!-- Cada pessoa presente: o ponto colorido diz o objetivo (azul visita, verde doação, ocre outros) -->
+    <ul class="pessoas" aria-label="Pessoas presentes">
       @for (a of presentesFiltrados(); track a.id) {
         <li class="linha" [class.recente]="a.id === recenteId()">
           <span class="quem">
@@ -152,7 +152,7 @@
           } @else if (presentes().length) {
             Ninguém encontrado para "{{ filtro() }}". <button type="button" class="sm" (click)="filtro.set('')">Limpar busca</button>
           } @else if (!erroLista()) {
-            Ninguém no Lar no momento. Quem entrar aparece aqui.
+            Nenhuma pessoa presente no momento. Quem entrar aparece aqui.
           }
         </li>
       }

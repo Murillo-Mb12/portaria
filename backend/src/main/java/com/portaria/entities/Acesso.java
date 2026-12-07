@@ -24,7 +24,8 @@ import jakarta.persistence.Table;
  *           OUTROS  -> nome + finalidade (bazar, igreja, reunião, imprensa...)
  * veiculo   opcional: preenchido quando a pessoa chega com um veículo
  * saida     nula enquanto a pessoa estiver no Lar
- * entradaPor / saidaPor  nome do funcionário que registrou a entrada / a saída
+ * entradaPor / saidaPor        nome do funcionário que registrou a entrada / a saída (como era no momento)
+ * entradaPorId / saidaPorId    id da conta desse funcionário
  */
 @Entity
 @Table(name = "TBL_ACESSO")
@@ -76,6 +77,14 @@ public class Acesso {
     @Column(name = "SAIDA_POR", length = 100)
     private String saidaPor;
 
+    // Número interno (id) da conta que registrou a entrada / a saída. Sem chave estrangeira:
+    // continua no histórico mesmo se a conta for excluída (V8).
+    @Column(name = "ENTRADA_POR_ID")
+    private Long entradaPorId;
+
+    @Column(name = "SAIDA_POR_ID")
+    private Long saidaPorId;
+
     public Acesso() {
     }
 
@@ -117,4 +126,10 @@ public class Acesso {
 
     public String getSaidaPor() { return saidaPor; }
     public void setSaidaPor(String saidaPor) { this.saidaPor = saidaPor; }
+
+    public Long getEntradaPorId() { return entradaPorId; }
+    public void setEntradaPorId(Long entradaPorId) { this.entradaPorId = entradaPorId; }
+
+    public Long getSaidaPorId() { return saidaPorId; }
+    public void setSaidaPorId(Long saidaPorId) { this.saidaPorId = saidaPorId; }
 }

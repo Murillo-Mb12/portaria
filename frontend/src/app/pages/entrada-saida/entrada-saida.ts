@@ -146,7 +146,7 @@ export class EntradaSaida implements OnInit {
     // A cada 30 s: atualiza o "tempo no Lar" e busca a lista de novo (se a tela estiver visível)
     const relogio = setInterval(() => {
       this.agora.set(Date.now());
-      if (!document.hidden) this.carregarPresentes();
+      if (!document.hidden) this.carregarPresentes(true);
     }, 30_000);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(relogio);
@@ -170,16 +170,20 @@ export class EntradaSaida implements OnInit {
   aoVoltarParaATela(): void {
     if (!document.hidden) {
       this.agora.set(Date.now());
-      this.carregarPresentes();
+      this.carregarPresentes(true);
     }
   }
 
-  /** Busca os presentes e o movimento de hoje juntos, para os números baterem com a tabela. */
-  carregarPresentes(): void {
+  /**
+   * Busca os presentes e o movimento de hoje juntos, para os números baterem com a tabela.
+   * automatica = atualização sozinha da tela (a cada 30 s ou ao voltar para a aba): não conta como uso,
+   * para a sessão de quem esqueceu de sair terminar por inatividade.
+   */
+  carregarPresentes(automatica = false): void {
     const dia = dataLocal();
     forkJoin({
-      presentes: this.acessoService.getPresentes(),
-      hoje: this.acessoService.getAll({ de: dia, ate: dia }),
+      presentes: this.acessoService.getPresentes(automatica),
+      hoje: this.acessoService.getAll({ de: dia, ate: dia }, automatica),
     })
       .pipe(finalize(() => this.carregando.set(false)))
       .subscribe({
@@ -314,7 +318,7 @@ export class EntradaSaida implements OnInit {
   desfazerSaida(a: AcessoResponse): void {
     this.acessoService.desfazerSaida(a.id).subscribe({
       next: () => {
-        this.avisos.sucesso(`Saída desfeita: ${a.nome} continua no Lar.`);
+        this.avisos.sucesso(`Saída desfeita: ${a.nome} voltou para as pessoas presentes.`);
         this.destacar(a.id);
         this.carregarPresentes();
       },
