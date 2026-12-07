@@ -22,7 +22,6 @@ Para usar o **PostgreSQL** (dados permanentes):
    SPRING_PROFILES_ACTIVE=postgre
    DB_PASSWORD=senha_do_seu_postgres
    ```
-   O `.env` é lido pelo VS Code ao rodar o backend e **não vai para o GitHub**.
 
 Em qualquer um dos bancos, o **Flyway** cria as tabelas sozinho com os scripts de
 `backend/src/main/resources/db/migration`.
@@ -57,31 +56,6 @@ no aparelho `http://IP-DO-COMPUTADOR:4200` (o IP aparece no terminal).
 **4. Tudo pelo Docker** (opcional): `docker compose up -d --build` sobe PostgreSQL, backend e
 frontend (http://localhost:4200, só no próprio computador) sem precisar de Java, Node.js nem PostgreSQL instalados. É assim que
 o sistema roda no computador do Lar: veja o passo a passo em [INSTALACAO-LAR.md](INSTALACAO-LAR.md).
-
-### Preparar a apresentação
-
-Os dados de demonstração (visitas, doação, imprensa) são criados com horários **relativos ao
-momento em que o banco é criado** ("há 5 horas", "ontem"...). Para a tela abrir com histórico
-recente, recrie o banco de demonstração **no dia**, uns minutos antes de apresentar:
-
-```bash
-docker compose down -v
-```
-
-```bash
-docker compose up -d
-```
-
-Espere 1 minuto e abra http://localhost:4200. Usuários: `admin / admin123` (vê Funcionários) e
-`porteiro / 1234`. A tela de login da versão instalada não mostra essas senhas.
-
-> `down -v` **apaga todos os dados** do banco. Use só no computador da apresentação, **nunca**
-> no computador do Lar depois que ele estiver em uso de verdade.
-
-Roteiro sugerido: login como porteiro → registrar uma visita (a busca acha pelo nome, CPF ou
-morador) → uma doação → saída e **Desfazer** → Consulta (mostra "por Carlos Porteiro") →
-Relatório e planilha → tema escuro → sair e entrar como admin → Funcionários (senha fraca é
-recusada) → errar a senha várias vezes para mostrar o bloqueio (aparece "Muitas tentativas...").
 
 ## Testes
 
@@ -120,24 +94,6 @@ As senhas ficam gravadas no banco como hash BCrypt.
   funcionário for excluído depois. A busca da consulta também acha pelo nome do porteiro.
 - **Funcionários:** na edição, a senha em branco mantém a senha atual. O único administrador
   não pode ser excluído nem virar porteiro (o sistema nunca fica sem administrador).
-
-## Onde está cada aula no backend
-
-Tudo fica em `backend/src/main/java/com/portaria/`:
-
-| Aula | Pasta / arquivo |
-|---|---|
-| 02 – Entidade | `entities/` → `Morador`, `Visitante`, `Veiculo`, `Funcionario`, `Acesso` (+ `entities/enums/`) |
-| 03 – Repositório | `repositories/` → um `JpaRepository` por entidade |
-| 04 – application.properties | `src/main/resources/application.properties` (geral + H2) e `application-postgre.properties` |
-| 05 – Seeding | `src/main/resources/db/migration/V2__dados_iniciais.sql` (Flyway) |
-| 06 – H2-Console | no modo padrão (H2): http://localhost:8080/h2-console — JDBC URL `jdbc:h2:mem:portariadb`, usuário `sa`, senha vazia. Com PostgreSQL, use o pgAdmin |
-| 07 – Service | `services/` → `getMoradores()`, `getVisitantes()`… |
-| 08 – Controller | `controllers/` → `getAll()` em cada controller |
-| 10 – CRUD | `getAll`, `getById`, `save`, `update`, `delete` em todos os cadastros |
-| 11 – DTOs | `dtos/` → `XxxRequest` (entrada) e `XxxResponse` (saída) como `record` |
-| 12 – Mappers | `mappers/` → `toEntity()` e `toDTO()` |
-| 13 – Validation | anotações nos `XxxRequest` + `@Validated` nos controllers + `exceptions/GlobalExceptionHandler` |
 
 ## Endpoints
 
@@ -215,13 +171,3 @@ Ver os eventos de segurança no Docker:
 ```bash
 docker compose logs backend | findstr SEGURANCA
 ```
-
-## Observações
-
-- No H2 os dados somem ao reiniciar. No PostgreSQL ficam salvos; para voltar aos dados de
-  exemplo, apague e recrie o banco `portariadb`.
-- Mudou alguma tabela? Crie um novo arquivo `V7__descricao.sql` em `db/migration`.
-  Nunca altere um script que já foi executado.
-- O login gera um token aleatório guardado na memória do servidor (`services/SessaoService`),
-  conferido em toda chamada por `config/AutenticacaoInterceptor`. Sair, excluir o funcionário ou
-  trocar a senha/perfil dele encerra as sessões abertas.
