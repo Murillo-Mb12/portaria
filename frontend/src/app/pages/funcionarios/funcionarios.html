@@ -14,7 +14,6 @@
       <app-erro-campo [control]="form.controls.usuario" />
     </label>
     <label>{{ editandoMinhaConta() ? 'Nova senha (opcional)' : editandoId() ? 'Nova senha provisória (opcional)' : 'Senha provisória' }}
-      @if (!editandoMinhaConta()) { <small>A pessoa troca por uma senha própria no primeiro acesso</small> }
       <input formControlName="senha" type="password" maxlength="100" autocomplete="new-password"
              [placeholder]="editandoId() ? 'Em branco mantém a senha atual' : ''">
       <app-erro-campo [control]="form.controls.senha" formato="Use pelo menos 8 caracteres, com letras e números." />
