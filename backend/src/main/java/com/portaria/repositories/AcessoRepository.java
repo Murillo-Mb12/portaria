@@ -18,6 +18,13 @@ public interface AcessoRepository extends JpaRepository<Acesso, Long> {
     @Query("SELECT a FROM Acesso a WHERE a.entrada >= :inicio AND a.entrada < :fim ORDER BY a.entrada DESC")
     List<Acesso> findByPeriodo(@Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim);
 
+    // Mesmo período, só os acessos em que o funcionário registrou a entrada ou a saída (visão do porteiro)
+    @EntityGraph(attributePaths = { "visitante", "morador", "veiculo" })
+    @Query("SELECT a FROM Acesso a WHERE a.entrada >= :inicio AND a.entrada < :fim"
+            + " AND (a.entradaPorId = :funcionarioId OR a.saidaPorId = :funcionarioId) ORDER BY a.entrada DESC")
+    List<Acesso> findByPeriodoEFuncionario(@Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim,
+            @Param("funcionarioId") Long funcionarioId);
+
     // Quem está dentro agora (sem saída registrada)
     @EntityGraph(attributePaths = { "visitante", "morador", "veiculo" })
     List<Acesso> findBySaidaIsNullOrderByEntradaDesc();

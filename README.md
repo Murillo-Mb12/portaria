@@ -42,8 +42,8 @@ controlado pela instituição em outro sistema, que não faz parte deste projeto
 
 | Perfil | O que pode fazer |
 |---|---|
-| **Porteiro** | Registrar entradas e saídas, manter os cadastros de moradores, visitantes e veículos, consultar e emitir relatórios |
-| **Administrador** | Tudo o que o porteiro faz e, além disso, cadastrar os funcionários |
+| **Porteiro** | Registrar entradas e saídas, manter os cadastros de moradores, visitantes e veículos, consultar e emitir relatórios só dos acessos que ele registrou |
+| **Administrador** | Tudo o que o porteiro faz e, além disso, consultar e emitir relatórios dos acessos de todos os funcionários e cadastrar os funcionários |
 
 ## Segurança e proteção de dados
 

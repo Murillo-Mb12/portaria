@@ -294,6 +294,7 @@ td.carregando { padding: 14px 22px; animation: surgir .2s .3s both; }
 @keyframes brilho { to { background-position: -200% 0; } }
 @keyframes surgir { from { opacity: 0; } }
 .secundario { display: block; color: var(--tinta-2); font-size: 14.5px; }
+.aviso-escopo { margin: -4px 0 12px; }
 /* Funcionário que ainda não fez o primeiro acesso: ponto ocre + texto neutro (contraste AA) */
 .secundario.aguardando { display: flex; align-items: center; gap: 6px; }
 .secundario.aguardando::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ponto-outros); flex-shrink: 0; }

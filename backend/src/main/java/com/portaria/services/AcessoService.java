@@ -52,8 +52,10 @@ public class AcessoService {
 
     // RF10/RF11 - Consulta e relatório (todos os filtros são opcionais).
     // O período é filtrado no banco; a busca por texto ignora acentos e maiúsculas ("jose" acha "José").
+    // somenteDoFuncionario: id do porteiro logado -> só os acessos em que ele registrou a entrada ou a saída.
+    // null (administrador) -> todos os acessos.
     @Transactional(readOnly = true)
-    public List<AcessoResponse> getAcessos(String busca, LocalDate de, LocalDate ate) {
+    public List<AcessoResponse> getAcessos(String busca, LocalDate de, LocalDate ate, Long somenteDoFuncionario) {
         if (de != null && ate != null && de.isAfter(ate)) {
             throw new BadRequestException("A data inicial não pode ser maior que a final.");
         }
@@ -61,8 +63,11 @@ public class AcessoService {
         LocalDateTime fim = ate == null ? FIM_DOS_TEMPOS : ate.plusDays(1).atStartOfDay();
         String termo = normalizar(busca);
 
-        return repository.findByPeriodo(inicio, fim)
-                .stream()
+        List<Acesso> lista = somenteDoFuncionario == null
+                ? repository.findByPeriodo(inicio, fim)
+                : repository.findByPeriodoEFuncionario(inicio, fim, somenteDoFuncionario);
+
+        return lista.stream()
                 .map(AcessoMapper::toDTO)
                 .filter(a -> termo.isEmpty()
                         || normalizar(juntar(a.nome(), a.detalhe(), a.veiculo(), a.entradaPor(), a.saidaPor())).contains(termo))

@@ -4,6 +4,7 @@
 
 <section class="card noprint" aria-labelledby="titulo-periodo">
   <h2 class="titulo-cartao" id="titulo-periodo">Período</h2>
+  @if (!auth.isAdmin()) { <p class="secundario aviso-escopo">Mostrando só os acessos em que você registrou a entrada ou a saída.</p> }
   <form class="grid" [formGroup]="periodo" (ngSubmit)="gerar()">
     <label>De <input formControlName="de" type="date" [max]="periodo.controls.ate.value"></label>
     <label>Até <input formControlName="ate" type="date" [min]="periodo.controls.de.value"></label>
@@ -21,6 +22,7 @@
     <div>
       <strong>Lar São Vicente de Paulo · Portaria</strong>
       <h1>Relatório de acessos</h1>
+      @if (!auth.isAdmin()) { <p>Acessos registrados por {{ auth.usuario()?.nome }}.</p> }
       <p>Período: {{ textoPeriodo() }}. Emitido em {{ emitidoEm() | date: 'dd/MM/yyyy HH:mm' }}{{ auth.usuario() ? ' por ' + auth.usuario()?.nome : '' }}.</p>
     </div>
   </div>

@@ -23,6 +23,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import com.portaria.dtos.AcessoResponse;
 import com.portaria.dtos.EntradaRequest;
 import com.portaria.config.AutenticacaoInterceptor;
+import com.portaria.entities.enums.Perfil;
 import com.portaria.services.AcessoService;
 import com.portaria.services.SessaoService.Sessao;
 
@@ -34,12 +35,15 @@ public class AcessoController {
     private AcessoService service;
 
     // GET /api/acessos?busca=maria&de=2026-10-01&ate=2026-10-31
+    // Administrador vê todos os acessos; porteiro vê só os que ele registrou (entrada ou saída).
     @GetMapping
     public ResponseEntity<List<AcessoResponse>> getAll(
             @RequestParam(name = "busca", required = false) String busca,
             @RequestParam(name = "de", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
-            @RequestParam(name = "ate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
-        return ResponseEntity.ok(service.getAcessos(busca, de, ate));
+            @RequestParam(name = "ate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @RequestAttribute(AutenticacaoInterceptor.SESSAO) Sessao sessao) {
+        Long somenteDoFuncionario = sessao.perfil() == Perfil.ADMINISTRADOR ? null : sessao.funcionarioId();
+        return ResponseEntity.ok(service.getAcessos(busca, de, ate, somenteDoFuncionario));
     }
 
     @GetMapping("presentes")

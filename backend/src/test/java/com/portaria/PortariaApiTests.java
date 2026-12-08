@@ -417,6 +417,33 @@ class PortariaApiTests {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void porteiroSoVeOsAcessosQueEleRegistrou() throws Exception {
+        MockMvc porteiro = comToken(tokenDe("porteiro", "1234"));
+
+        // Os 4 acessos do exemplo não têm autoria: o porteiro não vê nenhum, o administrador vê todos
+        porteiro.perform(get("/api/acessos")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+
+        // Entrada feita pelo administrador: ainda não é do porteiro
+        int id = idDe(entradaDaAna());
+        porteiro.perform(get("/api/acessos")).andExpect(jsonPath("$", hasSize(0)));
+
+        // O porteiro registra a saída: passa a ver esse acesso
+        porteiro.perform(put("/api/acessos/{id}/saida", id)).andExpect(status().isOk());
+        porteiro.perform(get("/api/acessos"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nome").value("Ana Paula Rosa"));
+
+        // Uma entrada feita por ele mesmo também aparece
+        porteiro.perform(post("/api/acessos/entrada").contentType(MediaType.APPLICATION_JSON).content("""
+                { "objetivo": "DOACAO", "nome": "Padaria Central", "descricao": "Pães" }"""))
+                .andExpect(status().isCreated());
+        porteiro.perform(get("/api/acessos")).andExpect(jsonPath("$", hasSize(2)));
+
+        // O administrador continua vendo tudo
+        mvc.perform(get("/api/acessos")).andExpect(jsonPath("$", hasSize(6)));
+    }
+
     // ---------- Cadastros ----------
 
     @Test

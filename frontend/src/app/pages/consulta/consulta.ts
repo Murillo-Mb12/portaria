@@ -5,6 +5,7 @@ import { Subject, catchError, debounceTime, of, switchMap, tap } from 'rxjs';
 
 import { AcessoResponse } from '../../core/models';
 import { AcessoService } from '../../core/services/acesso.service';
+import { AuthService } from '../../core/services/auth.service';
 import { dataLocal, diasAtras } from '../../core/utils/datas';
 import { mensagemErro } from '../../core/utils/mensagem-erro';
 import { TabelaAcessos } from '../../shared/components/tabela-acessos/tabela-acessos';
@@ -20,6 +21,7 @@ type Atalho = 'hoje' | '7dias' | '30dias' | 'tudo';
 export class Consulta implements OnInit {
   private service = inject(AcessoService);
   private fb = inject(FormBuilder);
+  protected auth = inject(AuthService);
 
   protected readonly atalhos: { valor: Atalho; rotulo: string }[] = [
     { valor: 'hoje', rotulo: 'Hoje' },
