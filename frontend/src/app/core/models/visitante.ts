@@ -10,6 +10,7 @@ export interface MoradorResumo {
   id: number;
   nome: string;
   unidade: string;
+  desligado: boolean;
 }
 
 export interface VisitanteRequest {
@@ -27,4 +28,5 @@ export interface VisitanteResponse {
   telefone: string;
   vinculo: VinculoVisitante;
   moradores: MoradorResumo[];
+  desativadoEm: string | null;  // vazio = ativo; preenchido = cadastro desativado (fica guardado)
 }

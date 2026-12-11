@@ -9,6 +9,7 @@ export const TIPO_VEICULO_LABEL: Record<TipoVeiculo, string> = {
 export interface PessoaResumo {
   id: number;
   nome: string;
+  desativado: boolean;
 }
 
 export interface VeiculoRequest {
@@ -30,6 +31,7 @@ export interface VeiculoResponse {
   tipo: TipoVeiculo;
   responsavel: string | null;
   pessoas: PessoaResumo[];
+  desativadoEm: string | null;  // vazio = ativo; preenchido = cadastro desativado (fica guardado)
 }
 
 /** "FJK2B31 - Fiat Uno (Prata)" */

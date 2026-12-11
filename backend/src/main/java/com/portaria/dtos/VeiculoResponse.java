@@ -1,5 +1,6 @@
 package com.portaria.dtos;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import com.portaria.entities.enums.TipoVeiculo;
@@ -12,5 +13,6 @@ public record VeiculoResponse(
         String cor,
         TipoVeiculo tipo,
         String responsavel,
-        List<PessoaResumo> pessoas) {
+        List<PessoaResumo> pessoas,
+        LocalDateTime desativadoEm) {  // vazio = ativo; preenchido = cadastro desativado (fica guardado)
 }

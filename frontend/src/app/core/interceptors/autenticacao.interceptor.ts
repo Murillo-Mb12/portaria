@@ -9,7 +9,7 @@ import { AuthService } from '../services/auth.service';
 /**
  * Coloca o token do login em toda chamada à API.
  * Se o servidor responder 401 (sessão expirada ou encerrada por inatividade, servidor reiniciado,
- * usuário excluído), limpa a sessão e volta para a tela de login com o aviso.
+ * usuário desativado), limpa a sessão e volta para a tela de login com o aviso.
  * Se responder 403 pedindo a troca da senha provisória, abre a tela de troca de senha.
  */
 export const autenticacaoInterceptor: HttpInterceptorFn = (req, next) => {

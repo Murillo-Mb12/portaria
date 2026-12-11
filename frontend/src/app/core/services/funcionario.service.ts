@@ -10,8 +10,9 @@ export class FuncionarioService {
   private http = inject(HttpClient);
   private url = `${environment.apiUrl}/funcionarios`;
 
-  getAll(): Observable<FuncionarioResponse[]> {
-    return this.http.get<FuncionarioResponse[]>(this.url);
+  /** Sem argumento, os funcionários ativos; com desativados = true, os cadastros desativados (guardados no banco). */
+  getAll(desativados = false): Observable<FuncionarioResponse[]> {
+    return this.http.get<FuncionarioResponse[]>(this.url, desativados ? { params: { desativados: true } } : {});
   }
 
   getById(id: number): Observable<FuncionarioResponse> {
@@ -26,7 +27,12 @@ export class FuncionarioService {
     return this.http.put<void>(`${this.url}/${id}`, funcionario);
   }
 
-  delete(id: number): Observable<void> {
+  /** Desativa o cadastro (exclusão lógica): sai das telas, mas continua no banco. */
+  desativar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
+  reativar(id: number): Observable<void> {
+    return this.http.put<void>(`${this.url}/${id}/reativar`, null);
   }
 }

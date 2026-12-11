@@ -4,5 +4,6 @@ package com.portaria.dtos;
 public record MoradorResumo(
         Long id,
         String nome,
-        String unidade) {
+        String unidade,
+        boolean desligado) {
 }

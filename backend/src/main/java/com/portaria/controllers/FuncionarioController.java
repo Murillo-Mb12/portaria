@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -31,9 +32,11 @@ public class FuncionarioController {
     @Autowired
     private FuncionarioService service;
 
+    // Sem parâmetro, os ativos; com ?desativados=true, os que não entram mais no sistema
     @GetMapping
-    public ResponseEntity<List<FuncionarioResponse>> getAll() {
-        return ResponseEntity.ok(service.getFuncionarios());
+    public ResponseEntity<List<FuncionarioResponse>> getAll(
+            @RequestParam(name = "desativados", defaultValue = "false") boolean desativados) {
+        return ResponseEntity.ok(service.getFuncionarios(desativados));
     }
 
     @GetMapping("{id}")
@@ -59,9 +62,17 @@ public class FuncionarioController {
         return ResponseEntity.noContent().build();
     }
 
+    // O funcionário nunca é apagado: o DELETE desativa o cadastro (a rota inteira já é só do administrador)
     @DeleteMapping("{id}")
-    public ResponseEntity<Void> delete(@PathVariable("id") long id) {
-        service.delete(id);
+    public ResponseEntity<Void> delete(@PathVariable("id") long id,
+            @RequestAttribute(AutenticacaoInterceptor.SESSAO) Sessao sessao) {
+        service.desativar(id, sessao.funcionarioId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("{id}/reativar")
+    public ResponseEntity<Void> reativar(@PathVariable("id") long id) {
+        service.reativar(id);
         return ResponseEntity.noContent().build();
     }
 }

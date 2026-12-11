@@ -96,3 +96,32 @@ usuário); por isso o retorno em até 2 minutos depois de religar o computador c
 
 O agendamento diário (`scripts/agendar-backup.ps1`) não foi registrado neste computador de
 desenvolvimento; ele deve ser ligado e acompanhado no computador do Lar.
+
+## 7. Revisão pós-banca (11/12/2026)
+
+Mudanças: o morador passa a ser desligado em vez de excluído (migração V9), só o administrador
+desliga e reativa moradores, e o porteiro consulta e emite relatórios apenas dos acessos que registrou.
+Na sequência, a mesma regra passou a valer para visitantes, veículos e funcionários (migração V10):
+o cadastro é desativado em vez de excluído, só o administrador desativa e reativa, e o funcionário
+desativado não consegue mais entrar no sistema.
+
+| Verificação | Resultado |
+|---|---|
+| Back-end no H2 (`mvnw test`) | 55 de 55 aprovados |
+| Back-end no PostgreSQL 16.16 (perfil `postgre,demonstracao`, banco vazio, migrações V1 a V10 aplicadas do zero) | 55 de 55 aprovados |
+| Front-end (`npm test`) e `ng build` | 12 de 12 aprovados; build sem erros |
+| Telas de visitantes, veículos e funcionários (navegador, administrador) | Desativar leva o cadastro para a lista Desativados, com a data; o veículo continua mostrando a pessoa desativada; o porteiro desativado recebe "Este usuário foi desativado. Fale com o administrador." ao entrar |
+
+### Impressão do relatório
+
+Relatório do mês com 56 acessos (3 visitas, 52 doações, 1 outros), impresso em PDF A4 pelo
+mecanismo de impressão do navegador, acionado de forma automatizada.
+
+| Cenário | Resultado |
+|---|---|
+| Microsoft Edge 158, administrador | 3 páginas; cabeçalho com logotipo, período e quem emitiu; sem menu lateral e filtros; cabeçalho da tabela repetido; nenhuma linha cortada |
+| Google Chrome 158, administrador | Igual ao Edge |
+| Edge 158, administrador, tema escuro | Impressão com fundo branco |
+| Edge 158, porteiro | 1 página com os 6 acessos registrados por ele e o aviso "Acessos registrados por …" |
+
+A impressão em papel não foi testada; deve ser conferida na impressora da portaria durante a implantação.

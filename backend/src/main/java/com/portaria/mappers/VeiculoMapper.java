@@ -19,8 +19,9 @@ public class VeiculoMapper {
                 veiculo.getTipo(),
                 veiculo.getResponsavel(),
                 veiculo.getPessoas().stream()
-                        .map(p -> new PessoaResumo(p.getId(), p.getNome()))
-                        .toList());
+                        .map(p -> new PessoaResumo(p.getId(), p.getNome(), p.isDesativado()))
+                        .toList(),
+                veiculo.getDesativadoEm());
     }
 
     // "abc-1d23" -> "ABC1D23"

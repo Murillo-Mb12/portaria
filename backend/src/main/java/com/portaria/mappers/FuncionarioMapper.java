@@ -25,7 +25,8 @@ public class FuncionarioMapper {
                 funcionario.getNome(),
                 funcionario.getUsuario(),
                 funcionario.getPerfil(),
-                funcionario.isTrocarSenha());
+                funcionario.isTrocarSenha(),
+                funcionario.getDesativadoEm());
     }
 
     public static LoginResponse toLoginDTO(Funcionario funcionario, String token) {

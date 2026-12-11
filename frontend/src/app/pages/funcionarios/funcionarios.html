@@ -38,10 +38,18 @@
 </section>
 
 <section class="card tabela-scroll" aria-labelledby="titulo-lista">
-  <h2 class="titulo-cartao" id="titulo-lista">Funcionários cadastrados <span class="contagem">{{ funcionarios().length }}</span></h2>
+  <div class="painel-topo">
+    <h2 class="titulo-cartao" id="titulo-lista">{{ vendoDesativados() ? 'Funcionários desativados' : 'Funcionários cadastrados' }} <span class="contagem">{{ funcionarios().length }}</span></h2>
+    <div class="segmentado" role="group" aria-label="Situação do funcionário">
+      <button type="button" class="segmento" [class.ativo]="!vendoDesativados()" [attr.aria-pressed]="!vendoDesativados()" (click)="verSituacao('ativos')">Ativos</button>
+      <button type="button" class="segmento" [class.ativo]="vendoDesativados()" [attr.aria-pressed]="vendoDesativados()" (click)="verSituacao('desativados')">Desativados</button>
+    </div>
+  </div>
   <table>
     <thead>
-      <tr><th scope="col">Nome</th><th scope="col">Usuário</th><th scope="col">Perfil</th><th scope="col"><span class="sr-only">Ações</span></th></tr>
+      <tr><th scope="col">Nome</th><th scope="col">Usuário</th><th scope="col">Perfil</th>
+        @if (vendoDesativados()) { <th scope="col">Desativado em</th> }
+        <th scope="col"><span class="sr-only">Ações</span></th></tr>
     </thead>
     <tbody>
       @for (f of funcionarios(); track f.id) {
@@ -50,17 +58,22 @@
             @if (f.senhaProvisoria) { <span class="secundario aguardando">Aguardando primeiro acesso</span> }</td>
           <td>{{ f.usuario }}</td>
           <td><span [class]="'etiqueta ' + f.perfil">{{ perfilLabel[f.perfil] }}</span></td>
+          @if (vendoDesativados()) { <td class="nowrap">{{ dataDesativacao(f) }}</td> }
           <td class="acoes-linha">
             <button type="button" class="sm" (click)="editar(f)" [attr.aria-label]="'Editar ' + f.nome">Editar</button>
-            <!-- não deixa o usuário logado excluir a si mesmo -->
-            @if (f.id !== auth.usuario()?.id) {
-              <button type="button" class="sm perigo" (click)="excluir(f)" [attr.aria-label]="'Excluir ' + f.nome">Excluir</button>
+            @if (vendoDesativados()) {
+              <button type="button" class="sm" (click)="reativar(f)" [attr.aria-label]="'Reativar ' + f.nome">Reativar</button>
+            } @else if (f.id !== auth.usuario()?.id) {
+              <!-- não deixa o usuário logado desativar a si mesmo -->
+              <button type="button" class="sm perigo" (click)="desativar(f)" [attr.aria-label]="'Desativar ' + f.nome">Desativar</button>
             }
           </td>
         </tr>
       } @empty {
         @if (carregando()) {
           <tr><td colspan="4" class="carregando"><span class="sr-only">Carregando...</span><span class="esqueleto"></span><span class="esqueleto"></span><span class="esqueleto"></span></td></tr>
+        } @else if (vendoDesativados()) {
+          <tr><td colspan="5">Nenhum funcionário desativado. Quem deixa de trabalhar no Lar aparece aqui, com o cadastro guardado.</td></tr>
         } @else {
           <tr><td colspan="4">Nenhum funcionário cadastrado.</td></tr>
         }

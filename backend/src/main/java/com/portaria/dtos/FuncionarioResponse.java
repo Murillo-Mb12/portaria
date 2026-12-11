@@ -1,5 +1,7 @@
 package com.portaria.dtos;
 
+import java.time.LocalDateTime;
+
 import com.portaria.entities.enums.Perfil;
 
 // Repare: a senha NÃO sai na resposta. Esse é um dos motivos de usar DTOs.
@@ -9,5 +11,6 @@ public record FuncionarioResponse(
         String nome,
         String usuario,
         Perfil perfil,
-        boolean senhaProvisoria) {
+        boolean senhaProvisoria,
+        LocalDateTime desativadoEm) {  // vazio = ativo; preenchido = não entra mais no sistema
 }

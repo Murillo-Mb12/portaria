@@ -7,7 +7,9 @@ import { AvisosService } from '../../core/services/avisos.service';
 import { ConfirmacaoService } from '../../core/services/confirmacao.service';
 import { MoradorService } from '../../core/services/morador.service';
 import { VisitanteService } from '../../core/services/visitante.service';
+import { AuthService } from '../../core/services/auth.service';
 import { mensagemErro } from '../../core/utils/mensagem-erro';
+import { dataBr } from '../../core/utils/datas';
 import { contem } from '../../core/utils/texto';
 import { CPF_REGEX, TELEFONE_REGEX } from '../../core/utils/validadores';
 import { ErroCampo } from '../../shared/components/erro-campo/erro-campo';
@@ -15,13 +17,15 @@ import { Icone } from '../../shared/components/icone/icone';
 import { OpcaoSelecao, SelecaoMultipla } from '../../shared/components/selecao-multipla/selecao-multipla';
 import { Mascara } from '../../shared/directives/mascara';
 
-// RF02 - Cadastro de visitantes (parente, cuidador ou amigo de um ou mais moradores)
+// RF02 - Cadastro de visitantes (parente, cuidador ou amigo de um ou mais moradores).
+// Quem deixa de visitar é desativado, não apagado: o cadastro e o histórico ficam guardados.
 @Component({
   selector: 'app-visitantes',
   imports: [ReactiveFormsModule, ErroCampo, SelecaoMultipla, Mascara, Icone],
   templateUrl: './visitantes.html',
 })
 export class Visitantes implements OnInit {
+  protected auth = inject(AuthService);
   private service = inject(VisitanteService);
   private moradorService = inject(MoradorService);
   private avisos = inject(AvisosService);
@@ -39,6 +43,10 @@ export class Visitantes implements OnInit {
   salvando = signal(false);
   editandoId = signal<number | null>(null);
   erro = signal('');
+
+  // Ativos (uso diário) ou desativados (cadastros guardados)
+  situacao = signal<'ativos' | 'desativados'>('ativos');
+  vendoDesativados = computed(() => this.situacao() === 'desativados');
 
   // Busca na tabela (nome, CPF, telefone ou morador visitado)
   filtro = signal('');
@@ -69,7 +77,7 @@ export class Visitantes implements OnInit {
 
   carregar(): void {
     this.service
-      .getAll()
+      .getAll(this.vendoDesativados())
       .pipe(finalize(() => this.carregando.set(false)))
       .subscribe({
         next: (lista) => this.visitantes.set(lista),
@@ -78,7 +86,7 @@ export class Visitantes implements OnInit {
   }
 
   nomesMoradores(v: VisitanteResponse): string {
-    return v.moradores.map((m) => m.nome).join(', ');
+    return v.moradores.map((m) => (m.desligado ? `${m.nome} (cadastro desligado)` : m.nome)).join(', ');
   }
 
   salvar(): void {
@@ -115,19 +123,46 @@ export class Visitantes implements OnInit {
     this.irParaOFormulario();
   }
 
-  async excluir(v: VisitanteResponse): Promise<void> {
+  verSituacao(situacao: 'ativos' | 'desativados'): void {
+    if (this.situacao() === situacao) return;
+    this.situacao.set(situacao);
+    this.cancelar();
+    this.filtro.set('');
+    this.visitantes.set([]);
+    this.carregando.set(true);
+    this.carregar();
+  }
+
+  /** "2026-12-11T09:30:00" -> "11/12/2026" */
+  dataDesativacao(v: VisitanteResponse): string {
+    return v.desativadoEm ? dataBr(v.desativadoEm.slice(0, 10)) : '';
+  }
+
+  async desativar(v: VisitanteResponse): Promise<void> {
     const confirmou = await this.confirmacao.perguntar({
-      titulo: `Excluir o cadastro de ${v.nome}?`,
-      texto: 'O visitante será apagado do sistema e não dá para desfazer.',
-      confirmar: 'Excluir',
+      titulo: `Desativar o cadastro de ${v.nome}?`,
+      texto:
+        'Use quando a pessoa deixa de visitar o Lar. O nome sai das telas do dia a dia, mas o cadastro e o histórico ' +
+        'de visitas continuam guardados. Se ela voltar, dá para reativar o cadastro em Desativados.',
+      confirmar: 'Desativar',
       perigo: true,
     });
     if (!confirmou) return;
 
-    this.service.delete(v.id).subscribe({
+    this.service.desativar(v.id).subscribe({
       next: () => {
-        this.avisos.sucesso(`Cadastro de ${v.nome} excluído.`);
+        this.avisos.sucesso(`Cadastro de ${v.nome} desativado. Ele continua guardado em Desativados.`);
         if (this.editandoId() === v.id) this.cancelar();
+        this.carregar();
+      },
+      error: (e) => this.avisos.erro(mensagemErro(e)),
+    });
+  }
+
+  reativar(v: VisitanteResponse): void {
+    this.service.reativar(v.id).subscribe({
+      next: () => {
+        this.avisos.sucesso(`Cadastro de ${v.nome} reativado.`);
         this.carregar();
       },
       error: (e) => this.avisos.erro(mensagemErro(e)),

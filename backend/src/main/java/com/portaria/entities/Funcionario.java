@@ -1,5 +1,7 @@
 package com.portaria.entities;
 
+import java.time.LocalDateTime;
+
 import com.portaria.entities.enums.Perfil;
 
 import jakarta.persistence.Column;
@@ -37,6 +39,10 @@ public class Funcionario {
     @Column(name = "TROCAR_SENHA", nullable = false)
     private boolean trocarSenha;
 
+    // O cadastro nunca é apagado: desativado, fica no banco para levantamentos futuros.
+    @Column(name = "DESATIVADO_EM")
+    private LocalDateTime desativadoEm;
+
     public Funcionario() {
     }
 
@@ -57,4 +63,9 @@ public class Funcionario {
 
     public boolean isTrocarSenha() { return trocarSenha; }
     public void setTrocarSenha(boolean trocarSenha) { this.trocarSenha = trocarSenha; }
+
+    public LocalDateTime getDesativadoEm() { return desativadoEm; }
+    public void setDesativadoEm(LocalDateTime desativadoEm) { this.desativadoEm = desativadoEm; }
+
+    public boolean isDesativado() { return desativadoEm != null; }
 }

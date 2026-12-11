@@ -3,7 +3,7 @@ import { Component, ElementRef, afterRenderEffect, inject, viewChild } from '@an
 import { ConfirmacaoService } from '../../../core/services/confirmacao.service';
 
 /**
- * Janela de confirmação ("Excluir o morador ...?") usada pelo ConfirmacaoService.
+ * Janela de confirmação ("Desligar o morador ...?") usada pelo ConfirmacaoService.
  * Usa o <dialog> do próprio navegador: ele já prende o foco dentro da janela,
  * fecha com Esc e devolve o foco para o botão que abriu.
  */

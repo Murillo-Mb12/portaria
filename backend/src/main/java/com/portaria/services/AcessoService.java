@@ -113,6 +113,10 @@ public class AcessoService {
         // Veículo é opcional
         if (request.veiculoId() != null) {
             Veiculo veiculo = veiculoService.findEntity(request.veiculoId());
+            if (veiculo.isDesativado()) {
+                throw new BusinessException("O veículo " + veiculo.getPlaca() + " foi desativado em "
+                        + veiculo.getDesativadoEm().format(MoradorService.DATA) + ".");
+            }
             if (repository.existsByVeiculoIdAndSaidaIsNull(veiculo.getId())) {
                 throw new BusinessException("O veículo " + veiculo.getPlaca() + " já consta como presente.");
             }
@@ -175,6 +179,16 @@ public class AcessoService {
     private void preencherVisita(Acesso acesso, EntradaRequest request) {
         Visitante visitante = visitanteService.findEntity(obrigatorio(request.visitanteId(), "Selecione o visitante."));
         Morador morador = moradorService.findEntity(obrigatorio(request.moradorId(), "Selecione o morador visitado."));
+
+        if (morador.isDesligado()) {
+            throw new BusinessException("O cadastro de " + morador.getNome() + " foi desligado em "
+                    + morador.getDesligadoEm().format(MoradorService.DATA) + ".");
+        }
+
+        if (visitante.isDesativado()) {
+            throw new BusinessException("O cadastro de " + visitante.getNome() + " foi desativado em "
+                    + visitante.getDesativadoEm().format(MoradorService.DATA) + ".");
+        }
 
         if (visitante.getMoradores().stream().noneMatch(m -> m.getId().equals(morador.getId()))) {
             throw new BusinessException(visitante.getNome() + " não é visitante de " + morador.getNome() + ".");

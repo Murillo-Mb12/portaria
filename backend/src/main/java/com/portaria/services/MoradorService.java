@@ -1,5 +1,8 @@
 package com.portaria.services;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,27 +17,26 @@ import com.portaria.exceptions.ResourceNotFoundException;
 import com.portaria.mappers.MoradorMapper;
 import com.portaria.repositories.AcessoRepository;
 import com.portaria.repositories.MoradorRepository;
-import com.portaria.repositories.VisitanteRepository;
 
 @Service
 @Transactional
 public class MoradorService {
 
+    static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     @Autowired
     private MoradorRepository repository;
 
     @Autowired
-    private VisitanteRepository visitanteRepository;
-
-    @Autowired
     private AcessoRepository acessoRepository;
 
+    /** Sem filtro, só os ativos (uso diário). Com desligados = true, só os que já deixaram o Lar. */
     @Transactional(readOnly = true)
-    public List<MoradorResponse> getMoradores() {
-        return repository.findAllByOrderByNomeAsc()
-                .stream()
-                .map(MoradorMapper::toDTO)
-                .toList();
+    public List<MoradorResponse> getMoradores(boolean desligados) {
+        List<Morador> lista = desligados
+                ? repository.findByDesligadoEmIsNotNullOrderByNomeAsc()
+                : repository.findByDesligadoEmIsNullOrderByNomeAsc();
+        return lista.stream().map(MoradorMapper::toDTO).toList();
     }
 
     @Transactional(readOnly = true)
@@ -43,9 +45,14 @@ public class MoradorService {
     }
 
     public MoradorResponse save(MoradorRequest request) {
-        if (repository.existsByCpf(request.cpf().trim())) {
-            throw new BusinessException("Já existe um morador com o CPF " + request.cpf().trim());
-        }
+        String cpf = request.cpf().trim();
+        repository.findByCpf(cpf).ifPresent(existente -> {
+            if (existente.isDesligado()) {
+                throw new BusinessException("Já existe um morador com o CPF " + cpf + ", desligado em "
+                        + existente.getDesligadoEm().format(DATA) + ". Em caso de retorno ao Lar, o administrador pode reativá-lo na lista de desligados.");
+            }
+            throw new BusinessException("Já existe um morador com o CPF " + cpf);
+        });
         Morador morador = repository.save(MoradorMapper.toEntity(request));
         return MoradorMapper.toDTO(morador);
     }
@@ -61,15 +68,31 @@ public class MoradorService {
         repository.save(aux);
     }
 
-    public void delete(long id) {
-        findEntity(id);
-        if (visitanteRepository.existsByMoradoresId(id)) {
-            throw new BusinessException("Não é possível excluir: há visitantes vinculados a este morador.");
+    /**
+     * O morador nunca é apagado do banco. Quando deixa o Lar, o cadastro é desligado:
+     * some das telas de uso diário, mas continua guardado com todo o histórico de visitas.
+     */
+    public void desligar(long id) {
+        Morador morador = findEntity(id);
+        if (morador.isDesligado()) {
+            throw new BusinessException("O cadastro de " + morador.getNome() + " já está desligado.");
         }
-        if (acessoRepository.existsByMoradorId(id)) {
-            throw new BusinessException("Não é possível excluir: este morador já recebeu visitas registradas.");
+        if (acessoRepository.existsByMoradorIdAndSaidaIsNull(id)) {
+            throw new BusinessException("Há uma visita em andamento para " + morador.getNome()
+                    + ". Registre a saída do visitante antes de desligar o cadastro.");
         }
-        repository.deleteById(id);
+        morador.setDesligadoEm(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
+        repository.save(morador);
+    }
+
+    /** Desfaz o desligamento (volta ao Lar ou desligado por engano). */
+    public void reativar(long id) {
+        Morador morador = findEntity(id);
+        if (!morador.isDesligado()) {
+            throw new BusinessException("O cadastro de " + morador.getNome() + " já está ativo.");
+        }
+        morador.setDesligadoEm(null);
+        repository.save(morador);
     }
 
     // Usado também pelo VisitanteService e pelo AcessoService

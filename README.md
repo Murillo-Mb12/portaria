@@ -21,6 +21,10 @@ padrão, nenhum outro aparelho da rede consegue abrir a tela.
 ## Funcionalidades
 
 - **Cadastros:** moradores, visitantes, veículos e funcionários.
+- **Nenhum cadastro é apagado:** o morador que deixa o Lar é desligado; o visitante, o veículo e o
+  funcionário que deixam de ser usados são desativados. Eles saem das telas do dia a dia, mas
+  continuam no banco com o histórico de acessos, para consultas e levantamentos futuros. O
+  funcionário desativado não entra mais no sistema. Só o administrador desliga, desativa e reativa.
 - **Vínculos:** cada visitante (familiar, cuidador ou amigo) é ligado aos moradores que pode
   visitar, e cada veículo de visitante às pessoas que o usam.
 - **Entrada e saída:** cada entrada tem um objetivo:
@@ -42,8 +46,8 @@ controlado pela instituição em outro sistema, que não faz parte deste projeto
 
 | Perfil | O que pode fazer |
 |---|---|
-| **Porteiro** | Registrar entradas e saídas, manter os cadastros de moradores, visitantes e veículos, consultar e emitir relatórios só dos acessos que ele registrou |
-| **Administrador** | Tudo o que o porteiro faz e, além disso, consultar e emitir relatórios dos acessos de todos os funcionários e cadastrar os funcionários |
+| **Porteiro** | Registrar entradas e saídas, cadastrar e editar moradores, visitantes e veículos, consultar e emitir relatórios só dos acessos que ele registrou |
+| **Administrador** | Tudo o que o porteiro faz e, além disso, consultar e emitir relatórios dos acessos de todos os funcionários, desligar ou desativar e reativar cadastros e cadastrar os funcionários |
 
 ## Segurança e proteção de dados
 
@@ -115,7 +119,7 @@ cd frontend
 npm test -- --watch=false
 ```
 
-São 45 testes automatizados no back-end e 12 no front-end. Os resultados da validação técnica
+São 55 testes automatizados no back-end e 12 no front-end. Os resultados da validação técnica
 (testes no PostgreSQL, instalação nova e tempo de resposta) estão em [docs/VALIDACAO.md](docs/VALIDACAO.md).
 
 ## Estrutura do repositório

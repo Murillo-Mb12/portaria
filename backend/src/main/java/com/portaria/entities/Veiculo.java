@@ -1,5 +1,6 @@
 package com.portaria.entities;
 
+import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -54,6 +55,10 @@ public class Veiculo {
             inverseJoinColumns = @JoinColumn(name = "VISITANTE_ID"))
     private Set<Visitante> pessoas = new LinkedHashSet<>();
 
+    // O cadastro nunca é apagado: desativado, fica no banco para levantamentos futuros.
+    @Column(name = "DESATIVADO_EM")
+    private LocalDateTime desativadoEm;
+
     public Veiculo() {
     }
 
@@ -80,4 +85,9 @@ public class Veiculo {
 
     public Set<Visitante> getPessoas() { return pessoas; }
     public void setPessoas(Set<Visitante> pessoas) { this.pessoas = pessoas; }
+
+    public LocalDateTime getDesativadoEm() { return desativadoEm; }
+    public void setDesativadoEm(LocalDateTime desativadoEm) { this.desativadoEm = desativadoEm; }
+
+    public boolean isDesativado() { return desativadoEm != null; }
 }

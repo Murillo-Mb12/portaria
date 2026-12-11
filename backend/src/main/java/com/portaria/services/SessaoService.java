@@ -104,7 +104,7 @@ public class SessaoService {
         if (token != null) sessoes.remove(token);
     }
 
-    /** Ao excluir um funcionário ou mudar o perfil/senha dele, as sessões abertas dele deixam de valer. */
+    /** Ao desativar um funcionário ou mudar o perfil/senha dele, as sessões abertas dele deixam de valer. */
     public void encerrarSessoesDe(Long funcionarioId) {
         sessoes.values().removeIf(s -> s.funcionarioId().equals(funcionarioId));
     }

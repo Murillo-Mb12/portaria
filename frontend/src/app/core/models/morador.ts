@@ -9,4 +9,5 @@ export interface MoradorResponse {
   nome: string;
   unidade: string;
   cpf: string | null;  // moradores cadastrados antes do V4 podem estar sem CPF
+  desligadoEm: string | null;  // vazio = morador ativo; preenchido = deixou o Lar (o cadastro fica guardado)
 }

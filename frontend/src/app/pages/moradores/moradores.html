@@ -31,7 +31,11 @@
 
 <section class="card tabela-scroll" aria-labelledby="titulo-lista">
   <div class="painel-topo">
-    <h2 class="titulo-cartao" id="titulo-lista">Moradores cadastrados <span class="contagem">{{ moradores().length }}</span></h2>
+    <h2 class="titulo-cartao" id="titulo-lista">{{ vendoDesligados() ? 'Moradores desligados' : 'Moradores cadastrados' }} <span class="contagem">{{ moradores().length }}</span></h2>
+    <div class="segmentado" role="group" aria-label="Situação do morador">
+      <button type="button" class="segmento" [class.ativo]="!vendoDesligados()" [attr.aria-pressed]="!vendoDesligados()" (click)="verSituacao('ativos')">Ativos</button>
+      <button type="button" class="segmento" [class.ativo]="vendoDesligados()" [attr.aria-pressed]="vendoDesligados()" (click)="verSituacao('desligados')">Desligados</button>
+    </div>
     <div class="busca-tabela">
       <app-icone nome="consulta" [tamanho]="16" />
       <input type="search" [value]="filtro()" (input)="filtro.set($any($event.target).value)"
@@ -40,7 +44,11 @@
   </div>
   <table>
     <thead>
-      <tr><th scope="col">Nome</th><th scope="col">Unidade</th><th scope="col">CPF</th><th scope="col"><span class="sr-only">Ações</span></th></tr>
+      <tr>
+        <th scope="col">Nome</th><th scope="col">Unidade</th><th scope="col">CPF</th>
+        @if (vendoDesligados()) { <th scope="col">Desligado em</th> }
+        <th scope="col"><span class="sr-only">Ações</span></th>
+      </tr>
     </thead>
     <tbody>
       @for (m of filtrados(); track m.id) {
@@ -48,9 +56,16 @@
           <td>{{ m.nome }}</td>
           <td><span class="etiqueta ala">{{ m.unidade }}</span></td>
           <td class="nowrap">{{ m.cpf ?? '—' }}</td>
+          @if (vendoDesligados()) { <td class="nowrap">{{ dataDesligamento(m) }}</td> }
           <td class="acoes-linha">
             <button type="button" class="sm" (click)="editar(m)" [attr.aria-label]="'Editar ' + m.nome">Editar</button>
-            <button type="button" class="sm perigo" (click)="excluir(m)" [attr.aria-label]="'Excluir ' + m.nome">Excluir</button>
+            @if (vendoDesligados()) {
+              @if (auth.isAdmin()) {
+                <button type="button" class="sm" (click)="reativar(m)" [attr.aria-label]="'Reativar ' + m.nome">Reativar</button>
+              }
+            } @else if (auth.isAdmin()) {
+              <button type="button" class="sm perigo" (click)="desligar(m)" [attr.aria-label]="'Desligar ' + m.nome">Desligar</button>
+            }
           </td>
         </tr>
       } @empty {
@@ -58,6 +73,8 @@
           <tr><td colspan="4" class="carregando"><span class="sr-only">Carregando...</span><span class="esqueleto"></span><span class="esqueleto"></span><span class="esqueleto"></span></td></tr>
         } @else if (moradores().length) {
           <tr><td colspan="4">Nenhum morador encontrado para "{{ filtro() }}". <button type="button" class="sm" (click)="filtro.set('')">Limpar busca</button></td></tr>
+        } @else if (vendoDesligados()) {
+          <tr><td colspan="5">Nenhum morador desligado. Quem deixa o Lar aparece aqui, com o cadastro guardado.</td></tr>
         } @else {
           <tr><td colspan="4">Nenhum morador cadastrado ainda. Use o formulário acima para cadastrar o primeiro.</td></tr>
         }

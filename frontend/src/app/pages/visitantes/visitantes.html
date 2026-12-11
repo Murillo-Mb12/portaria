@@ -46,7 +46,11 @@
 
 <section class="card tabela-scroll" aria-labelledby="titulo-lista">
   <div class="painel-topo">
-    <h2 class="titulo-cartao" id="titulo-lista">Visitantes cadastrados <span class="contagem">{{ visitantes().length }}</span></h2>
+    <h2 class="titulo-cartao" id="titulo-lista">{{ vendoDesativados() ? 'Visitantes desativados' : 'Visitantes cadastrados' }} <span class="contagem">{{ visitantes().length }}</span></h2>
+    <div class="segmentado" role="group" aria-label="Situação do visitante">
+      <button type="button" class="segmento" [class.ativo]="!vendoDesativados()" [attr.aria-pressed]="!vendoDesativados()" (click)="verSituacao('ativos')">Ativos</button>
+      <button type="button" class="segmento" [class.ativo]="vendoDesativados()" [attr.aria-pressed]="vendoDesativados()" (click)="verSituacao('desativados')">Desativados</button>
+    </div>
     <div class="busca-tabela">
       <app-icone nome="consulta" [tamanho]="16" />
       <input type="search" [value]="filtro()" (input)="filtro.set($any($event.target).value)"
@@ -55,7 +59,9 @@
   </div>
   <table>
     <thead>
-      <tr><th scope="col">Nome</th><th scope="col">CPF</th><th scope="col">Telefone</th><th scope="col">Vínculo</th><th scope="col">Moradores que visita</th><th scope="col"><span class="sr-only">Ações</span></th></tr>
+      <tr><th scope="col">Nome</th><th scope="col">CPF</th><th scope="col">Telefone</th><th scope="col">Vínculo</th><th scope="col">Moradores que visita</th>
+        @if (vendoDesativados()) { <th scope="col">Desativado em</th> }
+        <th scope="col"><span class="sr-only">Ações</span></th></tr>
     </thead>
     <tbody>
       @for (v of filtrados(); track v.id) {
@@ -65,9 +71,16 @@
           <td class="nowrap">{{ v.telefone }}</td>
           <td>{{ vinculoLabel[v.vinculo] }}</td>
           <td>{{ nomesMoradores(v) }}</td>
+          @if (vendoDesativados()) { <td class="nowrap">{{ dataDesativacao(v) }}</td> }
           <td class="acoes-linha">
             <button type="button" class="sm" (click)="editar(v)" [attr.aria-label]="'Editar ' + v.nome">Editar</button>
-            <button type="button" class="sm perigo" (click)="excluir(v)" [attr.aria-label]="'Excluir ' + v.nome">Excluir</button>
+            @if (vendoDesativados()) {
+              @if (auth.isAdmin()) {
+                <button type="button" class="sm" (click)="reativar(v)" [attr.aria-label]="'Reativar ' + v.nome">Reativar</button>
+              }
+            } @else if (auth.isAdmin()) {
+              <button type="button" class="sm perigo" (click)="desativar(v)" [attr.aria-label]="'Desativar ' + v.nome">Desativar</button>
+            }
           </td>
         </tr>
       } @empty {
@@ -75,6 +88,8 @@
           <tr><td colspan="6" class="carregando"><span class="sr-only">Carregando...</span><span class="esqueleto"></span><span class="esqueleto"></span><span class="esqueleto"></span></td></tr>
         } @else if (visitantes().length) {
           <tr><td colspan="6">Nenhum visitante encontrado para "{{ filtro() }}". <button type="button" class="sm" (click)="filtro.set('')">Limpar busca</button></td></tr>
+        } @else if (vendoDesativados()) {
+          <tr><td colspan="7">Nenhum visitante desativado. Quem deixa de visitar o Lar aparece aqui, com o cadastro guardado.</td></tr>
         } @else {
           <tr><td colspan="6">Nenhum visitante cadastrado ainda. Use o formulário acima para cadastrar o primeiro.</td></tr>
         }

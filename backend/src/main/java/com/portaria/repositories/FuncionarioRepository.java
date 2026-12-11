@@ -10,14 +10,15 @@ import com.portaria.entities.enums.Perfil;
 
 public interface FuncionarioRepository extends JpaRepository<Funcionario, Long> {
 
-    List<Funcionario> findAllByOrderByNomeAsc();
+    // Ativos e desativados (o desativado não entra mais no sistema, mas o cadastro fica guardado)
+    List<Funcionario> findByDesativadoEmIsNullOrderByNomeAsc();
+
+    List<Funcionario> findByDesativadoEmIsNotNullOrderByNomeAsc();
 
     Optional<Funcionario> findByUsuario(String usuario);
 
-    boolean existsByUsuario(String usuario);
-
     boolean existsByUsuarioAndIdNot(String usuario, Long id);
 
-    // Quantos funcionários têm este perfil (para nunca ficar sem administrador)
-    long countByPerfil(Perfil perfil);
+    // Quantos funcionários ATIVOS têm este perfil (para nunca ficar sem administrador)
+    long countByPerfilAndDesativadoEmIsNull(Perfil perfil);
 }

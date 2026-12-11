@@ -10,8 +10,9 @@ export class VisitanteService {
   private http = inject(HttpClient);
   private url = `${environment.apiUrl}/visitantes`;
 
-  getAll(): Observable<VisitanteResponse[]> {
-    return this.http.get<VisitanteResponse[]>(this.url);
+  /** Sem argumento, os visitantes ativos; com desativados = true, os cadastros desativados (guardados no banco). */
+  getAll(desativados = false): Observable<VisitanteResponse[]> {
+    return this.http.get<VisitanteResponse[]>(this.url, desativados ? { params: { desativados: true } } : {});
   }
 
   getById(id: number): Observable<VisitanteResponse> {
@@ -26,7 +27,12 @@ export class VisitanteService {
     return this.http.put<void>(`${this.url}/${id}`, visitante);
   }
 
-  delete(id: number): Observable<void> {
+  /** Desativa o cadastro (exclusão lógica): sai das telas, mas continua no banco. */
+  desativar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
+  reativar(id: number): Observable<void> {
+    return this.http.put<void>(`${this.url}/${id}/reativar`, null);
   }
 }

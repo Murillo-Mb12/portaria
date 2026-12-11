@@ -20,6 +20,8 @@ export interface FuncionarioResponse {
   perfil: Perfil;
   /** Ainda não fez o primeiro acesso: a senha definida pelo administrador é provisória */
   senhaProvisoria: boolean;
+  /** Vazio = ativo; preenchido = desativado (não entra mais no sistema, mas o cadastro fica guardado) */
+  desativadoEm: string | null;
 }
 
 export interface LoginRequest {

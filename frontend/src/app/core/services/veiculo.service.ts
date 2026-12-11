@@ -10,8 +10,9 @@ export class VeiculoService {
   private http = inject(HttpClient);
   private url = `${environment.apiUrl}/veiculos`;
 
-  getAll(): Observable<VeiculoResponse[]> {
-    return this.http.get<VeiculoResponse[]>(this.url);
+  /** Sem argumento, os veículos ativos; com desativados = true, os cadastros desativados (guardados no banco). */
+  getAll(desativados = false): Observable<VeiculoResponse[]> {
+    return this.http.get<VeiculoResponse[]>(this.url, desativados ? { params: { desativados: true } } : {});
   }
 
   getById(id: number): Observable<VeiculoResponse> {
@@ -26,7 +27,12 @@ export class VeiculoService {
     return this.http.put<void>(`${this.url}/${id}`, veiculo);
   }
 
-  delete(id: number): Observable<void> {
+  /** Desativa o cadastro (exclusão lógica): sai das telas, mas continua no banco. */
+  desativar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
+  reativar(id: number): Observable<void> {
+    return this.http.put<void>(`${this.url}/${id}/reativar`, null);
   }
 }

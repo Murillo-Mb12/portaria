@@ -117,13 +117,13 @@ export class EntradaSaida implements OnInit {
     this.visitantes().map((v) => ({
       id: v.id,
       rotulo: v.nome,
-      detalhe: `CPF ${v.documento} · visita ${v.moradores.map((m) => m.nome).join(', ')}`,
+      detalhe: `CPF ${v.documento} · visita ${v.moradores.filter((m) => !m.desligado).map((m) => m.nome).join(', ') || '(nenhum morador ativo)'}`,
     })),
   );
 
-  /** Só os moradores vinculados ao visitante escolhido. */
+  /** Só os moradores vinculados ao visitante escolhido (menos os que já deixaram o Lar). */
   moradoresDoVisitante = computed(
-    () => this.visitantes().find((v) => v.id === this.visitanteId())?.moradores ?? [],
+    () => (this.visitantes().find((v) => v.id === this.visitanteId())?.moradores ?? []).filter((m) => !m.desligado),
   );
 
   /**

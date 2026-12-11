@@ -115,7 +115,7 @@ class PortariaApiTests {
     }
 
     @Test
-    void funcionarioExcluidoPerdeASessao() throws Exception {
+    void funcionarioDesativadoPerdeASessao() throws Exception {
         int id = idDe(postJson("/api/funcionarios", """
                 { "nome": "Porteiro Noturno", "usuario": "noturno", "senha": "Noturno2026", "perfil": "PORTEIRO" }""")
                 .andExpect(status().isCreated()));
@@ -374,7 +374,7 @@ class PortariaApiTests {
     }
 
     @Test
-    void guardaOIdDaContaQueRegistrouMesmoSeOFuncionarioForExcluido() throws Exception {
+    void guardaOIdDaContaQueRegistrouMesmoSeOFuncionarioForDesativado() throws Exception {
         int id = idDe(postJson("/api/funcionarios", """
                 { "nome": "Porteiro Folguista", "usuario": "folguista", "senha": "Provisoria1", "perfil": "PORTEIRO" }""")
                 .andExpect(status().isCreated()));
@@ -482,7 +482,7 @@ class PortariaApiTests {
     }
 
     @Test
-    void oUnicoAdministradorNaoPodeSerExcluidoNemRebaixado() throws Exception {
+    void oUnicoAdministradorNaoPodeSerDesativadoNemRebaixado() throws Exception {
         mvc.perform(delete("/api/funcionarios/{id}", 1)).andExpect(status().isConflict());
 
         mvc.perform(put("/api/funcionarios/{id}", 1).contentType(MediaType.APPLICATION_JSON).content("""
@@ -497,6 +497,208 @@ class PortariaApiTests {
         mvc.perform(get("/api/nao-existe"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.erro").value("Recurso não encontrado."));
+    }
+
+    // ---------- Morador desligado (exclusão lógica) ----------
+
+    @Test
+    void moradorDesligadoSaiDaListaMasContinuaNoBanco() throws Exception {
+        // Maria (3) deixa o Lar: some da lista de uso diário, mas o cadastro continua guardado
+        mvc.perform(delete("/api/moradores/3")).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/moradores"))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[*].nome", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("Maria das Graças Lima"))));
+        mvc.perform(get("/api/moradores?desligados=true"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nome").value("Maria das Graças Lima"))
+                .andExpect(jsonPath("$[0].desligadoEm").exists());
+        mvc.perform(get("/api/moradores/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cpf").value("333.444.555-66"));
+
+        // A Juliana continua vinculada a ela (o histórico não se perde)
+        mvc.perform(get("/api/visitantes/4"))
+                .andExpect(jsonPath("$.moradores", hasSize(2)))
+                .andExpect(jsonPath("$.moradores[?(@.id == 3)].desligado").value(true));
+    }
+
+    @Test
+    void moradorComVisitasPodeSerDesligadoENaoRecebeMaisVisitas() throws Exception {
+        // A Benedita (1) já tem visitas no histórico: antes não podia ser excluída; agora é desligada
+        mvc.perform(delete("/api/moradores/1")).andExpect(status().isNoContent());
+
+        entradaDaAna().andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.startsWith("O cadastro de Benedita Aparecida Rosa foi desligado em")));
+        postJson("/api/visitantes", """
+                { "nome": "Nova Visita", "documento": "935.411.347-80", "telefone": "(15) 3221-0000",
+                  "vinculo": "AMIGO", "moradorIds": [1] }""")
+                .andExpect(status().isConflict());
+
+        // Editar a Ana mantendo o vínculo antigo continua permitido
+        mvc.perform(put("/api/visitantes/1").contentType(MediaType.APPLICATION_JSON).content("""
+                { "nome": "Ana Paula Rosa", "documento": "123.456.789-00", "telefone": "(15) 99812-3344",
+                  "vinculo": "FAMILIAR", "moradorIds": [1] }"""))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void naoDesligaMoradorComVisitaEmAndamento() throws Exception {
+        entradaDaAna().andExpect(status().isCreated());
+        mvc.perform(delete("/api/moradores/1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.startsWith("Há uma visita em andamento")));
+    }
+
+    @Test
+    void moradorDesligadoPodeSerReativado() throws Exception {
+        // O porteiro não desliga; só o administrador
+        comToken(tokenDe("porteiro", "1234")).perform(delete("/api/moradores/2"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.erro").value("Apenas o administrador pode desligar um morador."));
+        mvc.perform(get("/api/moradores")).andExpect(jsonPath("$", hasSize(3)));
+
+        mvc.perform(delete("/api/moradores/2")).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/moradores/2")).andExpect(status().isConflict());
+
+        // Cadastrar de novo com o mesmo CPF orienta a reativar
+        postJson("/api/moradores", """
+                { "nome": "José Carlos Pereira", "unidade": "Ala São José - Quarto 07", "cpf": "222.333.444-55" }""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.containsString("o administrador pode reativá-lo")));
+
+        // O porteiro não reativa; só o administrador
+        comToken(tokenDe("porteiro", "1234")).perform(put("/api/moradores/2/reativar"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.erro").value("Apenas o administrador pode reativar um morador desligado."));
+
+        mvc.perform(put("/api/moradores/2/reativar")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/moradores")).andExpect(jsonPath("$", hasSize(3)));
+        mvc.perform(put("/api/moradores/2/reativar")).andExpect(status().isConflict());
+    }
+
+    // ---------- Visitante, veículo e funcionário desativados (exclusão lógica) ----------
+
+    @Test
+    void visitanteDesativadoSaiDaListaENaoEntraMais() throws Exception {
+        // O porteiro não desativa; só o administrador
+        comToken(tokenDe("porteiro", "1234")).perform(delete("/api/visitantes/2"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.erro").value("Apenas o administrador pode desativar um visitante."));
+
+        // Marcos (2) já tem vínculo com o Uno: antes não podia ser excluído; agora é desativado
+        mvc.perform(delete("/api/visitantes/2")).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/visitantes/2")).andExpect(status().isConflict());
+
+        mvc.perform(get("/api/visitantes")).andExpect(jsonPath("$", hasSize(3)));
+        mvc.perform(get("/api/visitantes?desativados=true"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nome").value("Marcos Rosa"))
+                .andExpect(jsonPath("$[0].desativadoEm").exists());
+        // O veículo da família continua mostrando o Marcos, marcado como desativado
+        mvc.perform(get("/api/veiculos/1"))
+                .andExpect(jsonPath("$.pessoas", hasSize(2)))
+                .andExpect(jsonPath("$.pessoas[?(@.id == 2)].desativado").value(true));
+
+        postJson("/api/acessos/entrada", """
+                { "objetivo": "VISITA", "visitanteId": 2, "moradorId": 1 }""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.startsWith("O cadastro de Marcos Rosa foi desativado em")));
+        postJson("/api/veiculos", """
+                { "placa": "ABC1D23", "marca": "Fiat", "modelo": "Mobi", "cor": "Branco", "tipo": "VISITANTE",
+                  "responsavel": null, "pessoaIds": [2] }""")
+                .andExpect(status().isConflict());
+        postJson("/api/visitantes", """
+                { "nome": "Marcos Rosa", "documento": "234.567.890-11", "telefone": "(15) 99812-5566",
+                  "vinculo": "FAMILIAR", "moradorIds": [1] }""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.containsString("O administrador pode reativá-lo")));
+
+        comToken(tokenDe("porteiro", "1234")).perform(put("/api/visitantes/2/reativar"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/visitantes/2/reativar")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/visitantes")).andExpect(jsonPath("$", hasSize(4)));
+        mvc.perform(put("/api/visitantes/2/reativar")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void naoDesativaVisitantePresente() throws Exception {
+        entradaDaAna().andExpect(status().isCreated());
+        mvc.perform(delete("/api/visitantes/1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.startsWith("Ana Paula Rosa está entre as pessoas presentes")));
+    }
+
+    @Test
+    void veiculoDesativadoSaiDaListaENaoEntraMais() throws Exception {
+        // Com o carro presente, não dá para desativar
+        int acesso = idDe(postJson("/api/acessos/entrada", """
+                { "objetivo": "VISITA", "visitanteId": 3, "moradorId": 2, "veiculoId": 3 }""")
+                .andExpect(status().isCreated()));
+        mvc.perform(delete("/api/veiculos/3")).andExpect(status().isConflict());
+        mvc.perform(put("/api/acessos/{id}/saida", acesso)).andExpect(status().isOk());
+
+        comToken(tokenDe("porteiro", "1234")).perform(delete("/api/veiculos/3"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.erro").value("Apenas o administrador pode desativar um veículo."));
+        // O Onix já tem acesso no histórico: antes não podia ser excluído; agora é desativado
+        mvc.perform(delete("/api/veiculos/3")).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/veiculos")).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(get("/api/veiculos?desativados=true"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].placa").value("EQR4521"));
+        postJson("/api/acessos/entrada", """
+                { "objetivo": "VISITA", "visitanteId": 3, "moradorId": 2, "veiculoId": 3 }""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.startsWith("O veículo EQR4521 foi desativado em")));
+        postJson("/api/veiculos", """
+                { "placa": "EQR-4521", "marca": "Chevrolet", "modelo": "Onix", "cor": "Vermelho", "tipo": "VISITANTE",
+                  "responsavel": null, "pessoaIds": [3] }""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.containsString("O administrador pode reativá-lo")));
+
+        comToken(tokenDe("porteiro", "1234")).perform(put("/api/veiculos/3/reativar"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/veiculos/3/reativar")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/veiculos")).andExpect(jsonPath("$", hasSize(3)));
+    }
+
+    @Test
+    void funcionarioDesativadoNaoEntraMaisEPodeSerReativado() throws Exception {
+        int id = idDe(postJson("/api/funcionarios", """
+                { "nome": "Porteira Diarista", "usuario": "diarista", "senha": "Diarista2026", "perfil": "PORTEIRO" }""")
+                .andExpect(status().isCreated()));
+        trocarSenha(tokenDe("diarista", "Diarista2026"), "Diarista2026", "MinhaSenha99");
+
+        mvc.perform(delete("/api/funcionarios/{id}", id)).andExpect(status().isNoContent());
+        semLogin.perform(post("/api/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"usuario\": \"diarista\", \"senha\": \"MinhaSenha99\" }"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.erro").value("Este usuário foi desativado. Fale com o administrador."));
+
+        mvc.perform(get("/api/funcionarios")).andExpect(jsonPath("$[*].usuario", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("diarista"))));
+        mvc.perform(get("/api/funcionarios?desativados=true"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].usuario").value("diarista"));
+        // O nome de usuário continua reservado para ela
+        postJson("/api/funcionarios", """
+                { "nome": "Outra Pessoa", "usuario": "diarista", "senha": "Outra2026x", "perfil": "PORTEIRO" }""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.containsString("Reative o cadastro")));
+
+        mvc.perform(put("/api/funcionarios/{id}/reativar", id)).andExpect(status().isNoContent());
+        tokenDe("diarista", "MinhaSenha99");
+    }
+
+    @Test
+    void administradorNaoDesativaOProprioCadastro() throws Exception {
+        postJson("/api/funcionarios", """
+                { "nome": "Segunda Administradora", "usuario": "admin2", "senha": "Admin2026x", "perfil": "ADMINISTRADOR" }""")
+                .andExpect(status().isCreated());
+        mvc.perform(delete("/api/funcionarios/{id}", 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value("Você não pode desativar o seu próprio cadastro."));
     }
 
     // ---------- Apoio ----------

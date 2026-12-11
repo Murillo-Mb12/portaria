@@ -10,8 +10,9 @@ export class MoradorService {
   private http = inject(HttpClient);
   private url = `${environment.apiUrl}/moradores`;
 
-  getAll(): Observable<MoradorResponse[]> {
-    return this.http.get<MoradorResponse[]>(this.url);
+  /** Sem argumento, os moradores ativos; com desligados = true, os que já deixaram o Lar. */
+  getAll(desligados = false): Observable<MoradorResponse[]> {
+    return this.http.get<MoradorResponse[]>(this.url, desligados ? { params: { desligados: true } } : {});
   }
 
   getById(id: number): Observable<MoradorResponse> {
@@ -26,7 +27,12 @@ export class MoradorService {
     return this.http.put<void>(`${this.url}/${id}`, morador);
   }
 
-  delete(id: number): Observable<void> {
+  /** Desliga o morador (exclusão lógica): sai das telas, mas o cadastro continua no banco. */
+  desligar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
+  reativar(id: number): Observable<void> {
+    return this.http.put<void>(`${this.url}/${id}/reativar`, null);
   }
 }

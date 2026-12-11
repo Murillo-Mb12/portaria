@@ -1,5 +1,7 @@
 package com.portaria.services;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -65,6 +67,11 @@ public class FuncionarioService {
             seguranca.warn("Login recusado: usuario='{}' ip={}{}", paraLog(usuario), ip, bloqueou ? " -> BLOQUEADO por 15 min" : "");
             throw new UnauthorizedException("Usuário ou senha inválidos.");
         }
+        // Funcionário desativado não entra mais (o cadastro só fica guardado)
+        if (funcionario.isDesativado()) {
+            seguranca.warn("Login recusado (usuário desativado): usuario='{}' ip={}", paraLog(usuario), ip);
+            throw new UnauthorizedException("Este usuário foi desativado. Fale com o administrador.");
+        }
         tentativas.registrarSucesso(usuario, ip);
         seguranca.info("Login: usuario='{}' perfil={} ip={}", paraLog(usuario), funcionario.getPerfil(), ip);
         String token = sessaoService.abrir(funcionario.getId(), funcionario.getNome(), funcionario.getPerfil(),
@@ -105,10 +112,13 @@ public class FuncionarioService {
         return hashFalso;
     }
 
+    /** Sem filtro, só os ativos. Com desativados = true, só os que não entram mais no sistema. */
     @Transactional(readOnly = true)
-    public List<FuncionarioResponse> getFuncionarios() {
-        return repository.findAllByOrderByNomeAsc()
-                .stream()
+    public List<FuncionarioResponse> getFuncionarios(boolean desativados) {
+        List<Funcionario> lista = desativados
+                ? repository.findByDesativadoEmIsNotNullOrderByNomeAsc()
+                : repository.findByDesativadoEmIsNullOrderByNomeAsc();
+        return lista.stream()
                 .map(FuncionarioMapper::toDTO)
                 .toList();
     }
@@ -122,9 +132,15 @@ public class FuncionarioService {
         if (!temSenha(request)) {
             throw new BadRequestException("Informe a senha do novo funcionário.");
         }
-        if (repository.existsByUsuario(request.usuario().trim())) {
-            throw new BusinessException("O usuário '" + request.usuario().trim() + "' já está em uso.");
-        }
+        String usuario = request.usuario().trim();
+        repository.findByUsuario(usuario).ifPresent(existente -> {
+            if (existente.isDesativado()) {
+                throw new BusinessException("O usuário '" + usuario + "' pertence a " + existente.getNome()
+                        + ", desativado em " + existente.getDesativadoEm().format(MoradorService.DATA)
+                        + ". Reative o cadastro na lista de desativados ou escolha outro nome de usuário.");
+            }
+            throw new BusinessException("O usuário '" + usuario + "' já está em uso.");
+        });
         Funcionario funcionario = FuncionarioMapper.toEntity(request, passwordEncoder.encode(request.senha()));
         return FuncionarioMapper.toDTO(repository.save(funcionario));
     }
@@ -135,7 +151,7 @@ public class FuncionarioService {
         if (repository.existsByUsuarioAndIdNot(request.usuario().trim(), id)) {
             throw new BusinessException("O usuário '" + request.usuario().trim() + "' já está em uso.");
         }
-        if (aux.getPerfil() == Perfil.ADMINISTRADOR && request.perfil() != Perfil.ADMINISTRADOR
+        if (!aux.isDesativado() && aux.getPerfil() == Perfil.ADMINISTRADOR && request.perfil() != Perfil.ADMINISTRADOR
                 && ultimoAdministrador()) {
             throw new BusinessException("Este é o único administrador. Cadastre outro antes de mudar o perfil dele.");
         }
@@ -156,13 +172,36 @@ public class FuncionarioService {
         }
     }
 
-    public void delete(long id) {
+    /**
+     * O funcionário nunca é apagado do banco. Quando deixa o Lar, o cadastro é desativado:
+     * ele não entra mais no sistema, mas o nome continua nos acessos que registrou.
+     * quemDesativa = id do administrador logado (ninguém desativa o próprio cadastro).
+     */
+    public void desativar(long id, Long quemDesativa) {
         Funcionario funcionario = findEntity(id);
-        if (funcionario.getPerfil() == Perfil.ADMINISTRADOR && ultimoAdministrador()) {
-            throw new BusinessException("Não é possível excluir o único administrador do sistema.");
+        if (funcionario.isDesativado()) {
+            throw new BusinessException("O cadastro de " + funcionario.getNome() + " já está desativado.");
         }
-        repository.deleteById(id);
+        if (Long.valueOf(id).equals(quemDesativa)) {
+            throw new BusinessException("Você não pode desativar o seu próprio cadastro.");
+        }
+        if (funcionario.getPerfil() == Perfil.ADMINISTRADOR && ultimoAdministrador()) {
+            throw new BusinessException("Não é possível desativar o único administrador do sistema.");
+        }
+        funcionario.setDesativadoEm(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
+        repository.save(funcionario);
+        // Quem estava logado com este usuário sai na hora
         sessaoService.encerrarSessoesDe(id);
+    }
+
+    /** Desfaz a desativação (voltou a trabalhar no Lar ou foi desativado por engano). */
+    public void reativar(long id) {
+        Funcionario funcionario = findEntity(id);
+        if (!funcionario.isDesativado()) {
+            throw new BusinessException("O cadastro de " + funcionario.getNome() + " já está ativo.");
+        }
+        funcionario.setDesativadoEm(null);
+        repository.save(funcionario);
     }
 
     private Funcionario findEntity(long id) {
@@ -170,9 +209,9 @@ public class FuncionarioService {
                 .orElseThrow(() -> new ResourceNotFoundException("Funcionário não encontrado"));
     }
 
-    // Sem administrador ninguém mais conseguiria cadastrar funcionários
+    // Sem administrador ativo ninguém mais conseguiria cadastrar funcionários
     private boolean ultimoAdministrador() {
-        return repository.countByPerfil(Perfil.ADMINISTRADOR) <= 1;
+        return repository.countByPerfilAndDesativadoEmIsNull(Perfil.ADMINISTRADOR) <= 1;
     }
 
     private static boolean temSenha(FuncionarioRequest request) {

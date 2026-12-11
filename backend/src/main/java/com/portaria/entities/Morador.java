@@ -1,5 +1,7 @@
 package com.portaria.entities;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -24,6 +26,11 @@ public class Morador {
     @Column(unique = true, length = 14)
     private String cpf;
 
+    // Quando o morador deixou o Lar. Vazio = morador ativo.
+    // O cadastro nunca é apagado: fica no banco para levantamentos futuros.
+    @Column(name = "DESLIGADO_EM")
+    private LocalDateTime desligadoEm;
+
     public Morador() {
     }
 
@@ -38,4 +45,9 @@ public class Morador {
 
     public String getCpf() { return cpf; }
     public void setCpf(String cpf) { this.cpf = cpf; }
+
+    public LocalDateTime getDesligadoEm() { return desligadoEm; }
+    public void setDesligadoEm(LocalDateTime desligadoEm) { this.desligadoEm = desligadoEm; }
+
+    public boolean isDesligado() { return desligadoEm != null; }
 }

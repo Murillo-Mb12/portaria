@@ -1,5 +1,7 @@
 package com.portaria.services;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,10 +35,13 @@ public class VeiculoService {
     @Autowired
     private VisitanteService visitanteService;
 
+    /** Sem filtro, só os ativos (uso diário). Com desativados = true, só os cadastros desativados. */
     @Transactional(readOnly = true)
-    public List<VeiculoResponse> getVeiculos() {
-        return repository.findAllByOrderByPlacaAsc()
-                .stream()
+    public List<VeiculoResponse> getVeiculos(boolean desativados) {
+        List<Veiculo> lista = desativados
+                ? repository.findByDesativadoEmIsNotNullOrderByPlacaAsc()
+                : repository.findByDesativadoEmIsNullOrderByPlacaAsc();
+        return lista.stream()
                 .map(VeiculoMapper::toDTO)
                 .toList();
     }
@@ -48,9 +53,13 @@ public class VeiculoService {
 
     public VeiculoResponse save(VeiculoRequest request) {
         String placa = VeiculoMapper.normalizarPlaca(request.placa());
-        if (repository.existsByPlaca(placa)) {
+        repository.findByPlaca(placa).ifPresent(existente -> {
+            if (existente.isDesativado()) {
+                throw new BusinessException("Já existe um veículo com a placa " + placa + ", desativado em "
+                        + existente.getDesativadoEm().format(MoradorService.DATA) + ". O administrador pode reativá-lo na lista de desativados.");
+            }
             throw new BusinessException("Já existe um veículo com a placa " + placa);
-        }
+        });
         Veiculo veiculo = new Veiculo();
         preencher(veiculo, request, placa);
         return VeiculoMapper.toDTO(repository.save(veiculo));
@@ -66,12 +75,31 @@ public class VeiculoService {
         repository.save(aux);
     }
 
-    public void delete(long id) {
-        findEntity(id);
-        if (acessoRepository.existsByVeiculoId(id)) {
-            throw new BusinessException("Não é possível excluir: este veículo já possui acessos registrados.");
+    /**
+     * O veículo nunca é apagado do banco. Quando deixa de ser usado, o cadastro é desativado:
+     * some das telas de uso diário, mas continua guardado com todo o histórico de acessos.
+     */
+    public void desativar(long id) {
+        Veiculo veiculo = findEntity(id);
+        if (veiculo.isDesativado()) {
+            throw new BusinessException("O veículo " + veiculo.getPlaca() + " já está desativado.");
         }
-        repository.deleteById(id);
+        if (acessoRepository.existsByVeiculoIdAndSaidaIsNull(id)) {
+            throw new BusinessException("O veículo " + veiculo.getPlaca()
+                    + " consta como presente. Registre a saída antes de desativar o cadastro.");
+        }
+        veiculo.setDesativadoEm(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
+        repository.save(veiculo);
+    }
+
+    /** Desfaz a desativação (voltou a ser usado ou foi desativado por engano). */
+    public void reativar(long id) {
+        Veiculo veiculo = findEntity(id);
+        if (!veiculo.isDesativado()) {
+            throw new BusinessException("O veículo " + veiculo.getPlaca() + " já está ativo.");
+        }
+        veiculo.setDesativadoEm(null);
+        repository.save(veiculo);
     }
 
     Veiculo findEntity(long id) {
@@ -90,6 +118,9 @@ public class VeiculoService {
         veiculo.setModelo(request.modelo().trim());
         veiculo.setCor(request.cor().trim());
         veiculo.setTipo(request.tipo());
+        // Visitante desativado não entra em veículo novo; um vínculo que já existia continua guardado
+        Set<Long> vinculosAtuais = new LinkedHashSet<>();
+        veiculo.getPessoas().forEach(p -> vinculosAtuais.add(p.getId()));
         veiculo.getPessoas().clear();
 
         if (request.tipo() == TipoVeiculo.VISITANTE) {
@@ -98,7 +129,11 @@ public class VeiculoService {
             }
             Set<Visitante> pessoas = new LinkedHashSet<>();
             for (Long pessoaId : request.pessoaIds()) {
-                pessoas.add(visitanteService.findEntity(pessoaId));
+                Visitante pessoa = visitanteService.findEntity(pessoaId);
+                if (pessoa.isDesativado() && !vinculosAtuais.contains(pessoaId)) {
+                    throw new BusinessException("O cadastro de " + pessoa.getNome() + " está desativado e não pode ser vinculado ao veículo.");
+                }
+                pessoas.add(pessoa);
             }
             veiculo.getPessoas().addAll(pessoas);
             veiculo.setResponsavel(null);

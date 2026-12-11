@@ -19,6 +19,7 @@ public class MoradorMapper {
                 morador.getId(),
                 morador.getNome(),
                 morador.getUnidade(),
-                morador.getCpf());
+                morador.getCpf(),
+                morador.getDesligadoEm());
     }
 }

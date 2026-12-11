@@ -78,7 +78,7 @@ public class Acesso {
     private String saidaPor;
 
     // Número interno (id) da conta que registrou a entrada / a saída. Sem chave estrangeira:
-    // continua no histórico mesmo se a conta for excluída (V8).
+    // continua no histórico mesmo se a conta for desativada (V8).
     @Column(name = "ENTRADA_POR_ID")
     private Long entradaPorId;
 

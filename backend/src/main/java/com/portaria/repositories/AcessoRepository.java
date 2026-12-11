@@ -36,9 +36,6 @@ public interface AcessoRepository extends JpaRepository<Acesso, Long> {
 
     boolean existsByDocumentoAndSaidaIsNull(String documento);
 
-    boolean existsByVisitanteId(Long visitanteId);
-
-    boolean existsByMoradorId(Long moradorId);
-
-    boolean existsByVeiculoId(Long veiculoId);
+    // Há alguém visitando este morador agora?
+    boolean existsByMoradorIdAndSaidaIsNull(Long moradorId);
 }

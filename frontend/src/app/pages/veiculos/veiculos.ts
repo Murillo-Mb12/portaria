@@ -5,6 +5,7 @@ import { Observable, finalize } from 'rxjs';
 
 import {
   MoradorResponse,
+  PessoaResumo,
   TIPO_VEICULO_LABEL,
   TipoVeiculo,
   VeiculoRequest,
@@ -16,7 +17,9 @@ import { ConfirmacaoService } from '../../core/services/confirmacao.service';
 import { MoradorService } from '../../core/services/morador.service';
 import { VeiculoService } from '../../core/services/veiculo.service';
 import { VisitanteService } from '../../core/services/visitante.service';
+import { AuthService } from '../../core/services/auth.service';
 import { mensagemErro } from '../../core/utils/mensagem-erro';
+import { dataBr } from '../../core/utils/datas';
 import { contem } from '../../core/utils/texto';
 import { PLACA_REGEX } from '../../core/utils/validadores';
 import { ErroCampo } from '../../shared/components/erro-campo/erro-campo';
@@ -34,7 +37,7 @@ function peloMenosUmaPessoa(control: AbstractControl): ValidationErrors | null {
   return (control as FormArray).length ? null : { semPessoas: true };
 }
 
-// RF04 - Cadastro de veículos (CRUD)
+// RF04 - Cadastro de veículos. O veículo que deixa de vir é desativado, não apagado: o histórico fica guardado.
 @Component({
   selector: 'app-veiculos',
   imports: [ReactiveFormsModule, ErroCampo, Mascara, Icone],
@@ -42,6 +45,7 @@ function peloMenosUmaPessoa(control: AbstractControl): ValidationErrors | null {
   styleUrl: './veiculos.css',
 })
 export class Veiculos implements OnInit {
+  protected auth = inject(AuthService);
   private service = inject(VeiculoService);
   private visitanteService = inject(VisitanteService);
   private moradorService = inject(MoradorService);
@@ -62,6 +66,13 @@ export class Veiculos implements OnInit {
   salvando = signal(false);
   editandoId = signal<number | null>(null);
   erro = signal('');
+
+  // Ativos (uso diário) ou desativados (cadastros guardados)
+  situacao = signal<'ativos' | 'desativados'>('ativos');
+  vendoDesativados = computed(() => this.situacao() === 'desativados');
+
+  // Pessoas desativadas do veículo em edição: não aparecem na lista de visitantes, mas o vínculo continua
+  pessoasDesativadas = signal<PessoaResumo[]>([]);
 
   // Busca na tabela (placa, marca, modelo, cor ou quem usa)
   filtro = signal('');
@@ -100,7 +111,7 @@ export class Veiculos implements OnInit {
 
   carregar(): void {
     this.service
-      .getAll()
+      .getAll(this.vendoDesativados())
       .pipe(finalize(() => this.carregando.set(false)))
       .subscribe({
         next: (lista) => this.veiculos.set(lista),
@@ -154,6 +165,12 @@ export class Veiculos implements OnInit {
     }
   }
 
+  /** Pessoa desativada escolhida na linha i (só acontece ao editar um veículo antigo). */
+  desativadaNaLinha(i: number): PessoaResumo | undefined {
+    const id = this.pessoas.at(i).controls.visitanteId.value;
+    return this.pessoasDesativadas().find((p) => p.id === id);
+  }
+
   moradoresDe(visitanteId: number): string {
     return this.visitantes().find((v) => v.id === visitanteId)?.moradores.map((m) => m.nome).join(', ') ?? '';
   }
@@ -161,7 +178,9 @@ export class Veiculos implements OnInit {
   // ---------- CRUD ----------
 
   quemUsa(v: VeiculoResponse): string {
-    return v.tipo === 'VISITANTE' ? v.pessoas.map((p) => p.nome).join(', ') : (v.responsavel ?? '');
+    return v.tipo === 'VISITANTE'
+      ? v.pessoas.map((p) => (p.desativado ? `${p.nome} (cadastro desativado)` : p.nome)).join(', ')
+      : (v.responsavel ?? '');
   }
 
   salvar(): void {
@@ -206,6 +225,7 @@ export class Veiculos implements OnInit {
       tipo: v.tipo,
       responsavel: v.responsavel ?? '',
     });
+    this.pessoasDesativadas.set(v.pessoas.filter((p) => p.desativado));
     v.pessoas.forEach((p) => this.adicionarPessoa(p.id));
 
     // O formulário fica no topo: a tela sobe até ele e o cursor vai para a placa
@@ -214,19 +234,46 @@ export class Veiculos implements OnInit {
     painel.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
   }
 
-  async excluir(v: VeiculoResponse): Promise<void> {
+  verSituacao(situacao: 'ativos' | 'desativados'): void {
+    if (this.situacao() === situacao) return;
+    this.situacao.set(situacao);
+    this.cancelar();
+    this.filtro.set('');
+    this.veiculos.set([]);
+    this.carregando.set(true);
+    this.carregar();
+  }
+
+  /** "2026-12-11T09:30:00" -> "11/12/2026" */
+  dataDesativacao(v: VeiculoResponse): string {
+    return v.desativadoEm ? dataBr(v.desativadoEm.slice(0, 10)) : '';
+  }
+
+  async desativar(v: VeiculoResponse): Promise<void> {
     const confirmou = await this.confirmacao.perguntar({
-      titulo: `Excluir o veículo ${formatarPlaca(v.placa)}?`,
-      texto: `${v.marca} ${v.modelo} (${v.cor}). O cadastro será apagado e não dá para desfazer.`,
-      confirmar: 'Excluir',
+      titulo: `Desativar o veículo ${formatarPlaca(v.placa)}?`,
+      texto:
+        `${v.marca} ${v.modelo} (${v.cor}). O veículo sai das telas do dia a dia, mas o cadastro e o histórico de ` +
+        'entradas continuam guardados. Se ele voltar, dá para reativar o cadastro em Desativados.',
+      confirmar: 'Desativar',
       perigo: true,
     });
     if (!confirmou) return;
 
-    this.service.delete(v.id).subscribe({
+    this.service.desativar(v.id).subscribe({
       next: () => {
-        this.avisos.sucesso(`Veículo ${formatarPlaca(v.placa)} excluído.`);
+        this.avisos.sucesso(`Veículo ${formatarPlaca(v.placa)} desativado. Ele continua guardado em Desativados.`);
         if (this.editandoId() === v.id) this.cancelar();
+        this.carregar();
+      },
+      error: (e) => this.avisos.erro(mensagemErro(e)),
+    });
+  }
+
+  reativar(v: VeiculoResponse): void {
+    this.service.reativar(v.id).subscribe({
+      next: () => {
+        this.avisos.sucesso(`Veículo ${formatarPlaca(v.placa)} reativado.`);
         this.carregar();
       },
       error: (e) => this.avisos.erro(mensagemErro(e)),
@@ -236,6 +283,7 @@ export class Veiculos implements OnInit {
   cancelar(): void {
     this.editandoId.set(null);
     this.erro.set('');
+    this.pessoasDesativadas.set([]);
     this.pessoas.clear();
     this.form.reset();
     this.ajustarPorTipo();

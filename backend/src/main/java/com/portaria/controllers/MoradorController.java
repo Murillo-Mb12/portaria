@@ -11,14 +11,20 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.portaria.config.AutenticacaoInterceptor;
 import com.portaria.dtos.MoradorRequest;
 import com.portaria.dtos.MoradorResponse;
+import com.portaria.entities.enums.Perfil;
+import com.portaria.exceptions.ForbiddenException;
 import com.portaria.services.MoradorService;
+import com.portaria.services.SessaoService.Sessao;
 
 @RestController
 @RequestMapping("/api/moradores")
@@ -28,8 +34,9 @@ public class MoradorController {
     private MoradorService service;
 
     @GetMapping
-    public ResponseEntity<List<MoradorResponse>> getAll() {
-        return ResponseEntity.ok(service.getMoradores());
+    // GET /api/moradores -> ativos; GET /api/moradores?desligados=true -> os que já deixaram o Lar
+    public ResponseEntity<List<MoradorResponse>> getAll(@RequestParam(defaultValue = "false") boolean desligados) {
+        return ResponseEntity.ok(service.getMoradores(desligados));
     }
 
     @GetMapping("{id}")
@@ -54,9 +61,25 @@ public class MoradorController {
         return ResponseEntity.noContent().build();
     }
 
+    // O morador nunca é apagado: o DELETE só desliga o cadastro, e só o administrador pode fazer isso
     @DeleteMapping("{id}")
-    public ResponseEntity<Void> delete(@PathVariable("id") long id) {
-        service.delete(id);
+    public ResponseEntity<Void> delete(@PathVariable("id") long id,
+            @RequestAttribute(AutenticacaoInterceptor.SESSAO) Sessao sessao) {
+        if (sessao.perfil() != Perfil.ADMINISTRADOR) {
+            throw new ForbiddenException("Apenas o administrador pode desligar um morador.");
+        }
+        service.desligar(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // Só o administrador traz de volta um morador desligado
+    @PutMapping("{id}/reativar")
+    public ResponseEntity<Void> reativar(@PathVariable("id") long id,
+            @RequestAttribute(AutenticacaoInterceptor.SESSAO) Sessao sessao) {
+        if (sessao.perfil() != Perfil.ADMINISTRADOR) {
+            throw new ForbiddenException("Apenas o administrador pode reativar um morador desligado.");
+        }
+        service.reativar(id);
         return ResponseEntity.noContent().build();
     }
 }

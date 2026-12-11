@@ -29,7 +29,8 @@ public class VisitanteMapper {
                 visitante.getTelefone(),
                 visitante.getVinculo(),
                 visitante.getMoradores().stream()
-                        .map(m -> new MoradorResumo(m.getId(), m.getNome(), m.getUnidade()))
-                        .toList());
+                        .map(m -> new MoradorResumo(m.getId(), m.getNome(), m.getUnidade(), m.isDesligado()))
+                        .toList(),
+                visitante.getDesativadoEm());
     }
 }

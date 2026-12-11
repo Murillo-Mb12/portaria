@@ -9,9 +9,11 @@ import { AvisosService } from '../../core/services/avisos.service';
 import { ConfirmacaoService } from '../../core/services/confirmacao.service';
 import { FuncionarioService } from '../../core/services/funcionario.service';
 import { mensagemErro } from '../../core/utils/mensagem-erro';
+import { dataBr } from '../../core/utils/datas';
 import { ErroCampo } from '../../shared/components/erro-campo/erro-campo';
 
-// RF05 - Cadastro de funcionários (CRUD, somente administrador)
+// RF05 - Cadastro de funcionários (somente administrador). Quem sai é desativado, não apagado:
+// não entra mais no sistema, mas o cadastro fica guardado e o nome continua nos acessos que registrou.
 /** Senha forte: pelo menos 8 caracteres, com letras e números (a API confere a mesma regra). */
 const REGRAS_SENHA = [Validators.pattern(/^(?=.*[A-Za-zÀ-ÿ])(?=.*\d).{8,100}$/), Validators.maxLength(100)];
 
@@ -41,6 +43,10 @@ export class Funcionarios implements OnInit {
   protected editandoMinhaConta = computed(() => this.editandoId() !== null && this.editandoId() === this.auth.usuario()?.id);
   erro = signal('');
 
+  // Ativos ou desativados (não entram mais, mas o cadastro fica guardado)
+  situacao = signal<'ativos' | 'desativados'>('ativos');
+  vendoDesativados = computed(() => this.situacao() === 'desativados');
+
   form = this.fb.nonNullable.group({
     nome: ['', [Validators.required, Validators.maxLength(100)]],
     usuario: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
@@ -54,7 +60,7 @@ export class Funcionarios implements OnInit {
 
   carregar(): void {
     this.service
-      .getAll()
+      .getAll(this.vendoDesativados())
       .pipe(finalize(() => this.carregando.set(false)))
       .subscribe({
         next: (lista) => this.funcionarios.set(lista),
@@ -108,19 +114,45 @@ export class Funcionarios implements OnInit {
     painel.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
   }
 
-  async excluir(f: FuncionarioResponse): Promise<void> {
+  verSituacao(situacao: 'ativos' | 'desativados'): void {
+    if (this.situacao() === situacao) return;
+    this.situacao.set(situacao);
+    this.cancelar();
+    this.funcionarios.set([]);
+    this.carregando.set(true);
+    this.carregar();
+  }
+
+  /** "2026-12-11T09:30:00" -> "11/12/2026" */
+  dataDesativacao(f: FuncionarioResponse): string {
+    return f.desativadoEm ? dataBr(f.desativadoEm.slice(0, 10)) : '';
+  }
+
+  async desativar(f: FuncionarioResponse): Promise<void> {
     const confirmou = await this.confirmacao.perguntar({
-      titulo: `Excluir o cadastro de ${f.nome}?`,
-      texto: `O usuário "${f.usuario}" não conseguirá mais entrar no sistema.`,
-      confirmar: 'Excluir',
+      titulo: `Desativar o cadastro de ${f.nome}?`,
+      texto:
+        `O usuário "${f.usuario}" não conseguirá mais entrar no sistema, mas o cadastro continua guardado e o nome ` +
+        'segue nos acessos que registrou. Se a pessoa voltar, dá para reativar o cadastro em Desativados.',
+      confirmar: 'Desativar',
       perigo: true,
     });
     if (!confirmou) return;
 
-    this.service.delete(f.id).subscribe({
+    this.service.desativar(f.id).subscribe({
       next: () => {
-        this.avisos.sucesso(`Cadastro de ${f.nome} excluído.`);
+        this.avisos.sucesso(`Cadastro de ${f.nome} desativado. Ele continua guardado em Desativados.`);
         if (this.editandoId() === f.id) this.cancelar();
+        this.carregar();
+      },
+      error: (e) => this.avisos.erro(mensagemErro(e)),
+    });
+  }
+
+  reativar(f: FuncionarioResponse): void {
+    this.service.reativar(f.id).subscribe({
+      next: () => {
+        this.avisos.sucesso(`Cadastro de ${f.nome} reativado. O usuário "${f.usuario}" já pode entrar de novo.`);
         this.carregar();
       },
       error: (e) => this.avisos.erro(mensagemErro(e)),

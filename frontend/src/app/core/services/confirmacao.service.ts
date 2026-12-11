@@ -1,9 +1,9 @@
 import { Injectable, signal } from '@angular/core';
 
 export interface PedidoConfirmacao {
-  titulo: string;        // "Excluir o morador José Carlos Pereira?"
+  titulo: string;        // "Desligar o morador José Carlos Pereira?"
   texto?: string;        // explicação curta do que acontece
-  confirmar: string;     // rótulo do botão que confirma: "Excluir"
+  confirmar: string;     // rótulo do botão que confirma: "Desligar"
   perigo?: boolean;      // ação que não dá para desfazer (botão em vermelho)
 }
 
@@ -11,7 +11,7 @@ export interface PedidoConfirmacao {
  * Pergunta de confirmação no visual do sistema (componente <app-dialogo-confirmacao> no layout),
  * no lugar do confirm() do navegador.
  *
- * Uso:  if (await this.confirmacao.perguntar({ titulo: 'Excluir?', confirmar: 'Excluir', perigo: true })) { ... }
+ * Uso:  if (await this.confirmacao.perguntar({ titulo: 'Desativar?', confirmar: 'Desativar', perigo: true })) { ... }
  */
 @Injectable({ providedIn: 'root' })
 export class ConfirmacaoService {
